@@ -1,0 +1,17 @@
+GHOSTWIRE // PROTOCOL
+Copyright (c) 2026 Mike Haddock (@Darkfibr3 / Blackfish Security) & Gemini 4 Neon
+
+Original concept, game design, source code, vector artwork, splash art,
+Android shell, hardened Daily Leaderboard API, and YuE2 darksynth OST
+were created 100% in-house by Blackfish Security & Gemini 4 Neon.
+
+Project Home: https://blackfish-defended.com/play/ghostwire/
+Source Repo:  https://github.com/darkfibr/ghostwire-protocol
+
+Licensing Summary:
+- Source code (web/, android/, backend/): GNU GPL v3.0 (see LICENSE)
+- Original artwork, SVG designs, and OST: CC BY-SA 4.0 (see LICENSE-ASSETS)
+
+If you fork, mod, or redistribute this game, keep this NOTICE intact, credit
+Mike Haddock (@Darkfibr3 / Blackfish Security) & Gemini 4 Neon visibly, and
+release your modifications under the same open-source licenses.

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GHOSTWIRE // PROTOCOL v3.0</title>
+  <link rel="stylesheet" href="style.css?v=8" />
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- SCREEN 0: CINEMATIC SPLASH SCREEN -->
+  <section id="screen-splash" class="splash-screen">
+    <div class="splash-bg"></div>
+    <div class="splash-vignette"></div>
+    <div class="splash-scan"></div>
+    <div class="splash-content">
+      <div class="splash-kicker">
+        <span class="brand-dot"></span>
+        BLACKFISH INTERACTIVE // v3.0 APEX EDITION
+      </div>
+      <h1 class="splash-title" data-text="GHOSTWIRE // PROTOCOL">
+        GHOSTWIRE <span class="slash">//</span> PROTOCOL
+      </h1>
+      <p class="splash-sub">
+        ESPIONAGE · OUTSIDE CREW · AGENT SWARMS · ICE-BREAKERS · LIVE DAILY BOARD
+      </p>
+
+      <div class="splash-boot" aria-hidden="true">
+        <div class="boot-line b1"><span class="emerald">[OK]</span> GLOBAL PROXY RELAYS &amp; OUTSIDE CREW: STANDBY</div>
+        <div class="boot-line b2"><span class="violet">[OK]</span> SWARM KERNEL + 0-DAY PAYLOAD LAB: ARMED</div>
+        <div class="boot-line b3"><span class="cyan">[OK]</span> ADAPTIVE YUE2 OST + AUDIO-REACTIVE FFT: ONLINE</div>
+        <div class="boot-line b4"><span class="crimson">[WARN]</span> SPECIALIST SOC HUNTERS (SENTINEL / TRACER) DETECTED</div>
+      </div>
+
+      <div class="splash-actions">
+        <button id="btn-jack-in" class="btn-jack-in">▶ JACK IN</button>
+        <button id="btn-splash-drill" class="btn-splash-drill">60s GUIDED DRILL ▸</button>
+      </div>
+      <div class="splash-foot">SOUND RECOMMENDED · ADAPTIVE YUE2 OST · ZERO TRACKING</div>
+    </div>
+  </section>
+
+  <!-- Persistent Top Command Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span id="brand-crest-slot" class="brand-crest"></span>
+      <span class="brand-title">GHOSTWIRE <span class="slash">//</span> PROTOCOL</span>
+      <span class="brand-sub">v3.0 APEX</span>
+    </div>
+    <div class="top-stats">
+      <div class="stat-pill"><span class="k">CREDITS</span><span id="hud-credits" class="v cyan">300 ₡</span></div>
+      <div class="stat-pill"><span class="k">HEAT</span><span id="hud-heat" class="v emerald">0%</span></div>
+      <div class="stat-pill"><span class="k">RAM</span><span id="hud-ram" class="v violet">2 SLOTS</span></div>
+    </div>
+    <div class="top-controls">
+      <canvas id="fft-canvas" class="fft-canvas" width="76" height="22" title="Live Audio FFT Spectrum"></canvas>
+      <button id="btn-hub-return" class="ctrl-btn hidden">◂ HUB</button>
+      <button id="btn-ost" class="ctrl-btn">OST: YUE2</button>
+      <button id="btn-crt" class="ctrl-btn">CRT: ON</button>
+      <button id="btn-mute" class="ctrl-btn">AUDIO: ON</button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: TABBED COMMAND HUB -->
+  <main id="screen-hub" class="hub-shell">
+    <!-- Live Global Clear Ticker -->
+    <div id="global-ticker" class="global-ticker hidden">
+      <span class="ticker-tag">LIVE NET</span>
+      <span id="ticker-text">Syncing Blackfish daily grid...</span>
+    </div>
+
+    <nav class="hub-tabs" role="tablist">
+      <button class="hub-tab active" data-tab="contracts">01 // CONTRACTS</button>
+      <button class="hub-tab" data-tab="relays">02 // BOUNCE CHAIN</button>
+      <button class="hub-tab" data-tab="market">
+        03 // LAB &amp; MARKET <span id="dot-market" class="notif-dot hidden"></span>
+      </button>
+      <button class="hub-tab" data-tab="board">04 // DAILY BOARD</button>
+      <button class="hub-tab" data-tab="dossier">
+        05 // DOSSIER <span id="count-dossier" class="tab-count">0/6</span>
+      </button>
+    </nav>
+
+    <div class="hub-body">
+      <!-- Pane 1: Espionage Contracts + Daily Seed + Custom Seed Loader -->
+      <section class="panel hub-pane active-pane" data-pane="contracts">
+        <div class="panel-head">
+          <h2>MERIDIAN CONSPIRACY — ACTIVE CONTRACTS</h2>
+          <span class="panel-hint">Daily Global Challenge · Custom Seed Share Codes · 5-Act Story</span>
+        </div>
+        <div id="daily-banner" class="daily-banner"></div>
+        <div class="seed-bar">
+          <input id="seed-input" type="text" maxlength="14" placeholder="Paste Share Seed (e.g. BF-B5FF-9DE8)..." />
+          <select id="seed-tier">
+            <option value="2">TIER II</option>
+            <option value="3" selected>TIER III</option>
+            <option value="4">TIER IV</option>
+          </select>
+          <button id="btn-launch-seed" class="btn-launch">RUN SEED ▸</button>
+        </div>
+        <div id="contract-list" class="contract-list"></div>
+      </section>
+
+      <!-- Pane 2: Bounce Chain Relays -->
+      <section class="panel hub-pane" data-pane="relays">
+        <div class="panel-head">
+          <h2>GLOBAL PROXY BOUNCE CHAIN</h2>
+          <span class="panel-hint">Select 1–4 active relays · Torch relays [B] to stall Active Trace</span>
+        </div>
+        <div id="route-summary" class="route-summary"></div>
+        <div id="relay-list" class="relay-list"></div>
+      </section>
+
+      <!-- Pane 3: Payload Crafting Lab & Black Market -->
+      <section class="panel hub-pane" data-pane="market">
+        <div class="panel-head">
+          <h2>0-DAY PAYLOAD LAB &amp; BLACK MARKET</h2>
+          <span class="panel-hint">Equip 1 Signature Payload Mod + stock consumables &amp; hardware</span>
+        </div>
+        <div id="market-list" class="market-list"></div>
+      </section>
+
+      <!-- Pane 4: Live Global Daily Leaderboard -->
+      <section class="panel hub-pane" data-pane="board">
+        <div class="panel-head">
+          <h2>GLOBAL SYNDICATE LEADERBOARD</h2>
+          <span id="board-status" class="panel-hint">Connecting to blackfish-defended.com...</span>
+        </div>
+        <div class="handle-bar">
+          <label for="handle-input">OPERATOR HANDLE:</label>
+          <input id="handle-input" type="text" maxlength="12" placeholder="DARKFIBR" />
+          <button id="btn-save-handle" class="ctrl-btn">SAVE HANDLE</button>
+          <select id="board-op-filter">
+            <option value="daily">TODAY'S DAILY SEED</option>
+            <option value="op01">OP 01 // GLASS LEDGER</option>
+            <option value="op02">OP 02 // HONEYPOT SYNDICATE</option>
+            <option value="op03">OP 03 // DOUBLE BLIND</option>
+            <option value="op04">OP 04 // DEAD-DROP SATELLITE</option>
+            <option value="op05">OP 05 // PROJECT BLACKGLASS</option>
+          </select>
+          <button id="btn-refresh-board" class="ctrl-btn">REFRESH</button>
+        </div>
+        <div id="leaderboard-table" class="lb-table"></div>
+      </section>
+
+      <!-- Pane 5: Intel Dossier & OLED Themes -->
+      <section class="panel hub-pane" data-pane="dossier">
+        <div class="panel-head">
+          <h2>EXTRACTED INTEL DOSSIER &amp; VECTOR LAB</h2>
+          <span class="panel-hint">Decrypt corporate intercepts &amp; unlock custom OLED themes</span>
+        </div>
+        <div id="dossier-list" class="dossier-list"></div>
+        <div class="hub-footer">
+          <button id="btn-reset-save" class="btn-reset">WIPE LOCAL SAVE</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- SCREEN 2: LIVE TACTICAL OPERATION -->
+  <main id="screen-op" class="op-shell hidden">
+    <!-- Compact Op Telemetry Strip -->
+    <div class="op-bar">
+      <div class="op-id">
+        <span id="op-title" class="op-code">OP 01</span>
+        <span id="op-corp" class="op-corp">CORP</span>
+      </div>
+
+      <div class="siem-box">
+        <div class="siem-head">
+          <span>SIEM</span>
+          <span id="siem-val">0%</span>
+        </div>
+        <div class="siem-track"><div id="siem-bar-fill" class="siem-fill"></div></div>
+      </div>
+
+      <div class="op-pills">
+        <span id="trace-pill" class="pill">TRACE: DARK</span>
+        <span id="clock-pill" class="pill">T+0s</span>
+        <span id="obj-pill" class="pill">VAULTS: 0/1</span>
+      </div>
+
+      <div class="op-emerg">
+        <button id="btn-burn-relay" class="emerg-btn amber" disabled>[B] BURN</button>
+        <button id="btn-jack-out" class="emerg-btn crimson">[X] JACK OUT</button>
+      </div>
+    </div>
+
+    <!-- Live Handler / Outside Crew Hologram Comms Banner -->
+    <div id="comms-banner" class="comms-banner cyan">
+      <div id="comms-avatar" class="comms-avatar"></div>
+      <div class="comms-body">
+        <span id="comms-tag" class="comms-tag">VEX // HANDLER</span>
+        <span id="comms-text">Encrypted link active.</span>
+      </div>
+    </div>
+
+    <!-- Main Tactical Split -->
+    <div class="op-body">
+      <!-- Left / Top: 60 FPS Audio-Reactive Canvas2D Tactical Map + Extract CTA + Crew/Consumables -->
+      <div class="map-col">
+        <div id="canvas-wrap" class="canvas-wrap">
+          <canvas id="tactical-canvas"></canvas>
+
+          <!-- Unmistakable On-Map Extract CTA Banner once all Vaults hit 100%! -->
+          <div id="extract-cta-bar" class="extract-cta-bar hidden">
+            <div id="extract-cta-msg" class="extract-cta-msg">VAULT SECURED!</div>
+            <button id="btn-map-extract" class="btn-map-extract">▶ EXTRACT &amp; VANISH</button>
+          </div>
+
+          <div class="canvas-legend">
+            <span><i class="dot cyan"></i>OWNED</span>
+            <span><i class="dot emerald"></i>CLEAN/EXFIL</span>
+            <span><i class="dot amber"></i>HOT/CHAFF</span>
+            <span><i class="dot crimson"></i>HUNTER/CANARY</span>
+            <span><i class="dot violet"></i>SWARM</span>
+          </div>
+        </div>
+
+        <!-- Outside Crew Teammates Bar + Consumables Bar -->
+        <div class="support-strips">
+          <div id="crew-bar" class="crew-bar"></div>
+          <div id="consumable-bar" class="consumable-bar"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom: Mobile-Tabbed Tactical Deck -->
+      <aside class="deck-side">
+        <div class="mobile-deck-tabs">
+          <button class="deck-tab active" data-dtab="actions">ACTIONS</button>
+          <button class="deck-tab" data-dtab="swarms">SWARMS</button>
+          <button class="deck-tab" data-dtab="log">LOG / CLI</button>
+        </div>
+
+        <div class="inspector-card deck-pane active-dpane" data-dpane="actions">
+          <div class="insp-head">
+            <span id="insp-name" class="insp-name">DMZ-EDGE</span>
+            <span id="insp-type" class="insp-badge">DMZ · SEC 1</span>
+          </div>
+          <div id="insp-meta" class="insp-meta">Tap a node on the topology</div>
+          <div id="action-buttons" class="action-grid"></div>
+        </div>
+
+        <div class="swarm-card deck-pane" data-dpane="swarms">
+          <div class="swarm-head">
+            <span>AUTONOMOUS AGENT SWARMS</span>
+            <span id="swarm-ram-pill" class="ram-pill">RAM 0/2</span>
+          </div>
+          <div id="swarm-buttons" class="swarm-grid"></div>
+        </div>
+
+        <div class="term-card deck-pane" data-dpane="log">
+          <div class="term-head">
+            <span>LIVE WIRE // TELEMETRY LOG</span>
+            <span class="term-hint">[/] CLI</span>
+          </div>
+          <div id="term-log" class="term-log"></div>
+          <form id="term-form" class="term-form" autocomplete="off">
+            <span class="prompt">ghost@wire:~$</span>
+            <input id="term-input" type="text" placeholder="help, kraken, zeromint, ice, emp..." />
+          </form>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- CLUTCH SKILL-BASED ICE-BREAKER OVERLAY -->
+  <div id="ice-modal" class="ice-modal hidden">
+    <div class="ice-card">
+      <div class="ice-head">
+        <span id="ice-title">⚡ HEX RING ICE-BREAKER</span>
+        <span id="ice-hits" class="ice-hits">LOCKS: 0/3</span>
+      </div>
+      <div class="ice-sub">Tap LOCK PULSE when the cyan scanner crosses the glowing gate! (3 hits = instant zero-noise breach)</div>
+      <canvas id="ice-canvas" width="240" height="240"></canvas>
+      <div class="ice-btns">
+        <button id="btn-ice-strike" class="btn-ice-strike">⚡ LOCK PULSE [SPACE]</button>
+        <button id="btn-ice-cancel" class="ctrl-btn">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: EXTRACTION DEBRIEF -->
+  <section id="screen-debrief" class="debrief-wrap hidden">
+    <div class="debrief-card">
+      <div id="debrief-title" class="win">EXTRACTION CLEAN</div>
+      <div id="debrief-sub" class="debrief-sub"></div>
+      <div id="debrief-total" class="debrief-total">+0 ₡</div>
+      <div id="debrief-rank" class="debrief-rank hidden"></div>
+      <ul id="debrief-lines" class="debrief-lines"></ul>
+      <div class="debrief-btns">
+        <button id="btn-copy-seed" class="ctrl-btn hidden">COPY SHARE SEED</button>
+        <button id="btn-debrief-continue" class="btn-launch debrief-btn">RETURN TO COMMAND HUB ▸</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="vectors.js?v=7"></script>
+  <script src="audio.js?v=7"></script>
+  <script src="missions.js?v=7"></script>
+  <script src="engine.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Android build artifacts & signing keys (NEVER commit keys!)
+*.jks
+*.keystore
+android/build/
+android/assets/
+android/*.apk
+
+# Backend runtime data
+*.sqlite
+*.sqlite-journal
+hmac_secret.key
+
+# OS / Editor
+.DS_Store
+*.swp

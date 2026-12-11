@@ -1,0 +1,26 @@
+GHOSTWIRE // PROTOCOL — Asset License (CC BY-SA 4.0)
+====================================================
+
+Copyright (c) 2026 Mike Haddock (@Darkfibr3 / Blackfish Security) & Gemini 4 Neon
+
+All original non-code creative assets in this repository — including:
+- Custom splash key art (web/splash.jpg)
+- Hand-coded mathematical SVG vector artwork (web/vectors.js visual designs)
+- Original 3-track YuE2 darksynth soundtrack (web/ost/ost_*.mp3)
+- Gameplay screenshots (screenshots/*.png)
+
+are licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+Public License (CC BY-SA 4.0):
+
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+Under CC BY-SA 4.0, you are free to share and adapt these assets for any purpose,
+PROVIDED THAT:
+1. Attribution — You give clear, prominent credit to:
+   "GHOSTWIRE // PROTOCOL by Mike Haddock (@Darkfibr3 / Blackfish Security) & Gemini 4 Neon"
+   with a link to https://github.com/darkfibr/ghostwire-protocol
+2. ShareAlike — If you remix, transform, or build upon the assets, you MUST
+   distribute your contributions under the same CC BY-SA 4.0 license.
+3. No additional restrictions — You may not apply legal terms or technological
+   measures (such as DRM or closed-source wrappers) that legally restrict others
+   from doing anything the license permits.
