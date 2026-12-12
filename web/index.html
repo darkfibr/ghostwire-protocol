@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GHOSTWIRE // PROTOCOL v3.0</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GHOSTWIRE // PROTOCOL v4.2</title>
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -17,20 +17,20 @@
     <div class="splash-content">
       <div class="splash-kicker">
         <span class="brand-dot"></span>
-        BLACKFISH INTERACTIVE // v3.0 APEX EDITION
+        BLACKFISH INTERACTIVE // v4.0 BLACKOUT SYNDICATE
       </div>
       <h1 class="splash-title" data-text="GHOSTWIRE // PROTOCOL">
         GHOSTWIRE <span class="slash">//</span> PROTOCOL
       </h1>
       <p class="splash-sub">
-        ESPIONAGE · OUTSIDE CREW · AGENT SWARMS · ICE-BREAKERS · LIVE DAILY BOARD
+        8-ACT ESPIONAGE · 4 OUTSIDE CREW · WARDEN AI · SIEM HUBS · ZERO-COOK GPU ENGINE
       </p>
 
       <div class="splash-boot" aria-hidden="true">
-        <div class="boot-line b1"><span class="emerald">[OK]</span> GLOBAL PROXY RELAYS &amp; OUTSIDE CREW: STANDBY</div>
-        <div class="boot-line b2"><span class="violet">[OK]</span> SWARM KERNEL + 0-DAY PAYLOAD LAB: ARMED</div>
-        <div class="boot-line b3"><span class="cyan">[OK]</span> ADAPTIVE YUE2 OST + AUDIO-REACTIVE FFT: ONLINE</div>
-        <div class="boot-line b4"><span class="crimson">[WARN]</span> SPECIALIST SOC HUNTERS (SENTINEL / TRACER) DETECTED</div>
+        <div class="boot-line b1"><span class="emerald">[OK]</span> GLOBAL PROXY RELAYS &amp; 4-OPERATOR CREW (KRAKEN / ZERO-MINT / PHANTOM-IX / NYX): STANDBY</div>
+        <div class="boot-line b2"><span class="violet">[OK]</span> SWARM KERNEL + 6x 0-DAY PAYLOAD LAB + BLACKOUT SCRUB: ARMED</div>
+        <div class="boot-line b3"><span class="cyan">[OK]</span> HEX-PCB ZERO-BLUR RENDERER + ADAPTIVE YUE2 OST: ONLINE</div>
+        <div class="boot-line b4"><span class="crimson">[WARN]</span> SPECIALIST HUNTERS (SENTINEL / TRACER / WARDEN) ACTIVE ON GRID</div>
       </div>
 
       <div class="splash-actions">
@@ -46,7 +46,7 @@
     <div class="brand">
       <span id="brand-crest-slot" class="brand-crest"></span>
       <span class="brand-title">GHOSTWIRE <span class="slash">//</span> PROTOCOL</span>
-      <span class="brand-sub">v3.0 APEX</span>
+      <span class="brand-sub">v4.0 SYNDICATE</span>
     </div>
     <div class="top-stats">
       <div class="stat-pill"><span class="k">CREDITS</span><span id="hud-credits" class="v cyan">300 ₡</span></div>
@@ -56,9 +56,11 @@
     <div class="top-controls">
       <canvas id="fft-canvas" class="fft-canvas" width="76" height="22" title="Live Audio FFT Spectrum"></canvas>
       <button id="btn-hub-return" class="ctrl-btn hidden">◂ HUB</button>
+      <button id="btn-gpu-mode" class="ctrl-btn" title="COOL = 60 FPS Low-Heat Engine · MAX = Native 120Hz">GPU: COOL</button>
       <button id="btn-ost" class="ctrl-btn">OST: YUE2</button>
       <button id="btn-crt" class="ctrl-btn">CRT: ON</button>
       <button id="btn-mute" class="ctrl-btn">AUDIO: ON</button>
+      <button id="btn-close-menu" class="ctrl-btn mobile-menu-close">✕</button>
     </div>
   </header>
 
@@ -78,7 +80,7 @@
       </button>
       <button class="hub-tab" data-tab="board">04 // DAILY BOARD</button>
       <button class="hub-tab" data-tab="dossier">
-        05 // DOSSIER <span id="count-dossier" class="tab-count">0/6</span>
+        05 // DOSSIER <span id="count-dossier" class="tab-count">0/9</span>
       </button>
     </nav>
 
@@ -86,8 +88,8 @@
       <!-- Pane 1: Espionage Contracts + Daily Seed + Custom Seed Loader -->
       <section class="panel hub-pane active-pane" data-pane="contracts">
         <div class="panel-head">
-          <h2>MERIDIAN CONSPIRACY — ACTIVE CONTRACTS</h2>
-          <span class="panel-hint">Daily Global Challenge · Custom Seed Share Codes · 5-Act Story</span>
+          <h2>MERIDIAN &amp; BLACKOUT SYNDICATE — ACTIVE CONTRACTS</h2>
+          <span class="panel-hint">Daily Global Challenge · Custom Seed Share Codes · 8-Act Campaign</span>
         </div>
         <div id="daily-banner" class="daily-banner"></div>
         <div class="seed-bar">
@@ -138,6 +140,9 @@
             <option value="op03">OP 03 // DOUBLE BLIND</option>
             <option value="op04">OP 04 // DEAD-DROP SATELLITE</option>
             <option value="op05">OP 05 // PROJECT BLACKGLASS</option>
+            <option value="op06">OP 06 // SUBSEA PHANTOM</option>
+            <option value="op07">OP 07 // DEAD MAN'S SWITCH</option>
+            <option value="op08">OP 08 // OPERATION GHOSTWIRE</option>
           </select>
           <button id="btn-refresh-board" class="ctrl-btn">REFRESH</button>
         </div>
@@ -177,13 +182,16 @@
 
       <div class="op-pills">
         <span id="trace-pill" class="pill">TRACE: DARK</span>
+        <span id="ghost-pill" class="pill ready">GHOST: LIVE</span>
         <span id="clock-pill" class="pill">T+0s</span>
         <span id="obj-pill" class="pill">VAULTS: 0/1</span>
       </div>
 
       <div class="op-emerg">
+        <button id="btn-pause-op" class="emerg-btn cyan">[P] PAUSE</button>
         <button id="btn-burn-relay" class="emerg-btn amber" disabled>[B] BURN</button>
         <button id="btn-jack-out" class="emerg-btn crimson">[X] JACK OUT</button>
+        <button id="btn-op-menu" class="emerg-btn gear-btn" title="Audio, GPU, CRT & Hub Menu">⚙</button>
       </div>
     </div>
 
@@ -205,7 +213,10 @@
 
           <!-- Unmistakable On-Map Extract CTA Banner once all Vaults hit 100%! -->
           <div id="extract-cta-bar" class="extract-cta-bar hidden">
-            <div id="extract-cta-msg" class="extract-cta-msg">VAULT SECURED!</div>
+            <div class="extract-cta-left">
+              <div id="extract-cta-msg" class="extract-cta-msg">VAULT SECURED!</div>
+              <div id="extract-hot-chips" class="extract-hot-chips hidden"></div>
+            </div>
             <button id="btn-map-extract" class="btn-map-extract">▶ EXTRACT &amp; VANISH</button>
           </div>
 
@@ -218,19 +229,26 @@
           </div>
         </div>
 
-        <!-- Outside Crew Teammates Bar + Consumables Bar -->
+        <!-- Outside Crew Teammates Bar + Consumables Bar (+ Landscape Overlay Triggers) -->
         <div class="support-strips">
           <div id="crew-bar" class="crew-bar"></div>
           <div id="consumable-bar" class="consumable-bar"></div>
+          <div class="land-deck-triggers">
+            <button id="btn-land-actions" class="land-trig-btn">DECK</button>
+            <button id="btn-land-swarms" class="land-trig-btn violet">SWARM</button>
+            <button id="btn-land-log" class="land-trig-btn">LOG</button>
+          </div>
         </div>
       </div>
 
-      <!-- Right / Bottom: Mobile-Tabbed Tactical Deck -->
-      <aside class="deck-side">
+      <!-- Right / Bottom / Floating Smart-Dock Overlay Deck -->
+      <aside id="deck-side" class="deck-side">
         <div class="mobile-deck-tabs">
           <button class="deck-tab active" data-dtab="actions">ACTIONS</button>
           <button class="deck-tab" data-dtab="swarms">SWARMS</button>
-          <button class="deck-tab" data-dtab="log">LOG / CLI</button>
+          <button class="deck-tab support-tab" data-dtab="support">CREW <span id="crew-ready-badge" class="tab-mini-badge">4</span></button>
+          <button class="deck-tab" data-dtab="log">LOG</button>
+          <button id="btn-close-deck" class="deck-tab deck-close-btn" title="Close Overlay">✕</button>
         </div>
 
         <div class="inspector-card deck-pane active-dpane" data-dpane="actions">
@@ -250,6 +268,10 @@
           <div id="swarm-buttons" class="swarm-grid"></div>
         </div>
 
+        <div id="mobile-support-pane" class="support-card deck-pane" data-dpane="support">
+          <div class="support-pane-head">OUTSIDE CREW &amp; TACTICAL CONSUMABLES</div>
+        </div>
+
         <div class="term-card deck-pane" data-dpane="log">
           <div class="term-head">
             <span>LIVE WIRE // TELEMETRY LOG</span>
@@ -258,7 +280,7 @@
           <div id="term-log" class="term-log"></div>
           <form id="term-form" class="term-form" autocomplete="off">
             <span class="prompt">ghost@wire:~$</span>
-            <input id="term-input" type="text" placeholder="help, kraken, zeromint, ice, emp..." />
+            <input id="term-input" type="text" placeholder="help, kraken, nyx, ice, blackout, pause..." />
           </form>
         </div>
       </aside>
@@ -291,14 +313,15 @@
       <ul id="debrief-lines" class="debrief-lines"></ul>
       <div class="debrief-btns">
         <button id="btn-copy-seed" class="ctrl-btn hidden">COPY SHARE SEED</button>
+        <button id="btn-debrief-retry" class="ctrl-btn">↻ RUN AGAIN</button>
         <button id="btn-debrief-continue" class="btn-launch debrief-btn">RETURN TO COMMAND HUB ▸</button>
       </div>
     </div>
   </section>
 
-  <script src="vectors.js?v=7"></script>
-  <script src="audio.js?v=7"></script>
-  <script src="missions.js?v=7"></script>
-  <script src="engine.js?v=7"></script>
+  <script src="vectors.js?v=11"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="missions.js?v=11"></script>
+  <script src="engine.js?v=11"></script>
 </body>
 </html>

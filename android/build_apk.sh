@@ -15,7 +15,7 @@ ANDROID_JAR="$SDK/platforms/android-$API_LEVEL/android.jar"
 KEYSTORE="${KEYSTORE_PATH:-$SCRIPT_DIR/local-debug.jks}"
 KEY_ALIAS="${KEY_ALIAS:-ghostwire}"
 KEY_PASS="${KEYSTORE_PASS:-android_dev_only}"
-OUT_APK="${OUT_APK:-$SCRIPT_DIR/GhostwireProtocol-v3.0.apk}"
+OUT_APK="${OUT_APK:-$SCRIPT_DIR/GhostwireProtocol-v4.2.apk}"
 
 if [ ! -x "$BT/aapt2" ] || [ ! -f "$ANDROID_JAR" ]; then
   echo "ERROR: Android SDK build-tools ($BT) or platform ($ANDROID_JAR) not found." >&2

@@ -1,4 +1,4 @@
-// GHOSTWIRE // PROTOCOL v3.0 — Pure Hand-Crafted Mathematical SVG Vector Library
+// GHOSTWIRE // PROTOCOL v4.0 — Pure Hand-Crafted Mathematical SVG Vector Library
 // Zero external icon packs. Every crest, tactical icon, swarm drone, world projection,
 // holographic Crew avatar, and Blackfish Cyber-Orca Apex Hunter is authored in clean SVG geometry.
 
@@ -89,6 +89,37 @@ window.GHOST_VECTORS = {
         <line x1="14" y1="36" x2="86" y2="36" stroke="#00f0ff" stroke-width="1.4" stroke-dasharray="4 4"/>
       </svg>`,
     },
+    op06: {
+      name: "ATLAS TRANS-OCEANIC",
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="50" r="42" fill="#05111d" stroke="#00f0ff" stroke-width="2.4"/>
+        <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(0,240,255,0.35)" stroke-width="1.4" stroke-dasharray="5 5"/>
+        <path d="M50 18 L50 82 M28 32 L50 48 L72 32 M28 32 L28 52 M72 32 L72 52" fill="none" stroke="#00f0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="50,12 56,22 44,22" fill="#00ff9d"/>
+        <path d="M18 66 Q34 58 50 66 T82 66" fill="none" stroke="#00ff9d" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M22 76 Q36 69 50 76 T78 76" fill="none" stroke="#b84dff" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`,
+    },
+    op07: {
+      name: "AEGIS BLACKSITE // ZERO",
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="50,6 88,24 88,76 50,94 12,76 12,24" fill="#0d0914" stroke="#ffb000" stroke-width="2.6"/>
+        <polygon points="50,20 74,32 74,68 50,80 26,68 26,32" fill="rgba(255,176,0,0.10)" stroke="#ff2a55" stroke-width="2.2"/>
+        <circle cx="50" cy="50" r="14" fill="#05080f" stroke="#00f0ff" stroke-width="2.2"/>
+        <path d="M50 30 L50 38 M50 62 L50 70 M30 50 L38 50 M62 50 L70 50" stroke="#ffb000" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="4.5" fill="#ff2a55"/>
+      </svg>`,
+    },
+    op08: {
+      name: "THE ARCHITECT // SOVEREIGN MESH",
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="50,6 92,30 92,70 50,94 8,70 8,30" fill="#060c14" stroke="#00ff9d" stroke-width="2.6"/>
+        <path d="M22 36 L38 22 L50 36 L62 22 L78 36 L68 68 L50 82 L32 68 Z" fill="rgba(0,255,157,0.10)" stroke="#00f0ff" stroke-width="2.2" stroke-linejoin="round"/>
+        <line x1="50" y1="14" x2="50" y2="86" stroke="#ff2a55" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <line x1="18" y1="52" x2="82" y2="52" stroke="#ffb000" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <polygon points="50,40 60,52 50,64 40,52" fill="#00ff9d" stroke="#ffffff" stroke-width="1.4"/>
+      </svg>`,
+    },
     endless: {
       name: "GENESIS PROCEDURAL",
       svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -161,6 +192,15 @@ window.GHOST_VECTORS = {
       <circle cx="32" cy="32" r="10" fill="none" stroke="${col}" stroke-width="3"/>
       <circle cx="32" cy="32" r="4" fill="${col}"/>
       <path d="M32 14 L32 20 M32 44 L32 50 M16 32 L21 32 M43 32 L48 32" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>`,
+
+    // Live SIEM Telemetry Hub (breach to purge global SIEM -35% & dampen -20%!)
+    SIEM_HUB: (col = "#00f0ff") => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="32" cy="32" r="20" fill="rgba(0,240,255,0.10)" stroke="${col}" stroke-width="2.8" stroke-dasharray="7 4"/>
+      <path d="M14 32 Q32 14 50 32 Q32 50 14 32 Z" fill="none" stroke="${col}" stroke-width="3"/>
+      <circle cx="32" cy="32" r="6" fill="${col}"/>
+      <line x1="32" y1="10" x2="32" y2="17" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="32" y1="47" x2="32" y2="54" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>
     </svg>`,
   },
 
@@ -371,6 +411,13 @@ window.GHOST_VECTORS = {
       <path d="M14 34 C18 18 38 18 42 34" fill="none" stroke="#b84dff" stroke-width="2.4" stroke-dasharray="5 3"/>
       <path d="M17 28 L28 18 L39 28 L28 38 Z" fill="rgba(184,77,255,0.22)" stroke="#00f0ff" stroke-width="2"/>
       <circle cx="28" cy="28" r="3.5" fill="#ffffff"/>
+    </svg>`,
+    nyx: `<svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="28,3 51,15 51,41 28,53 5,41 5,15" fill="#041822" stroke="#00f0ff" stroke-width="2.2"/>
+      <path d="M15 24 L28 14 L41 24 L36 38 L28 43 L20 38 Z" fill="rgba(0,240,255,0.14)" stroke="#00f0ff" stroke-width="1.8" stroke-linejoin="round"/>
+      <polygon points="18,26 27,26 25,31 19,31" fill="#ffb000"/>
+      <polygon points="29,26 38,26 37,31 31,31" fill="#ffb000"/>
+      <path d="M23 36 L28 38 L33 36" fill="none" stroke="#00ff9d" stroke-width="2" stroke-linecap="round"/>
     </svg>`,
   },
 

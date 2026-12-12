@@ -1,6 +1,6 @@
-// GHOSTWIRE // PROTOCOL v3.0 APEX EDITION
-// Audio-Reactive 60/120fps Canvas2D + 3D Wireframe Globe + Outside Crew Teammates +
-// Clutch ICE-Breaker Mini-Games + Payload Crafting Lab + Specialist Hunters + Daily Global Board
+// GHOSTWIRE // PROTOCOL v4.0 — BLACKOUT SYNDICATE
+// Zero-ShadowBlur Hex-PCB Canvas2D Engine + Depth-Shaded 3D Wireframe Globe + Thermal 60/120Hz Pacer +
+// 8-Act Campaign + 4 Outside Crew (KRAKEN/ZERO-MINT/PHANTOM-IX/NYX) + WARDEN AI + SIEM Hubs + Daily Board
 
 (() => {
   const SAVE_KEY = "ghostwire_protocol_v3";
@@ -42,15 +42,17 @@
       this.hubTab = "contracts";
       this.mobileDeckTab = "actions";
       this.op = null;
+      this.lastContractTemplate = null;
       this.selectedNodeId = null;
       this.hoverNodeId = null;
       this.crtEnabled = true;
+      this.gpuMode = this.profile.gpuMode === "max" ? "max" : "cool";
 
       // Online Daily & Leaderboard state (graceful offline fallback)
       this.dailyInfo = this.computeLocalDaily();
       this.boardData = { online: false, leaderboard: [], ticker: [], total_clears: 0 };
 
-      // Visual FX state
+      // Visual FX & Zero-Cook Thermal Caches
       this.particles = [];
       this.ripples = [];
       this.packets = [];
@@ -61,9 +63,21 @@
       this.glitch = 0;
       this.time = 0;
       this.lastTs = performance.now();
+      this.lastRenderTs = 0;
+      this.lastFftTs = 0;
+      this._inspRefreshTimer = 0;
+      this._lastInspSig = "";
+      this._lastHotKey = "";
+      this._commsTimer = null;
       this.canvasW = 900;
       this.canvasH = 560;
       this.accentColor = BASE_COLORS.cyan;
+
+      // Offscreen static backdrop & cached radial glow halo sprites (0 shadowBlur passes!)
+      this.bgCache = document.createElement("canvas");
+      this.bgCacheCtx = this.bgCache.getContext("2d");
+      this._glowSprites = {};
+      this._globeTrig = this._buildGlobeTrig();
 
       // Clutch ICE-Breaker mini-game state
       this.iceGame = null;
@@ -73,6 +87,7 @@
       if (crestSlot && window.GHOST_VECTORS) crestSlot.innerHTML = window.GHOST_VECTORS.brandCrest;
 
       this.bindUI();
+      this.syncGpuModeBtn();
       if (window.AndroidHaptics) {
         this.audio.init();
       }
@@ -81,6 +96,95 @@
       this.renderHub();
       this.fetchLeaderboard();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    _buildGlobeTrig() {
+      const meridians = [];
+      for (let m = 0; m < 8; m++) {
+        const lon = (m / 8) * Math.PI * 2;
+        const pts = [];
+        for (let i = 0; i <= 20; i++) {
+          const lat = -Math.PI / 2 + (i / 20) * Math.PI;
+          pts.push({ cLat: Math.cos(lat), sLat: Math.sin(lat), lon });
+        }
+        meridians.push(pts);
+      }
+      const latitudes = [];
+      for (let l = -2; l <= 2; l++) {
+        const lat = (l / 3) * (Math.PI / 2);
+        const cLat = Math.cos(lat), sLat = Math.sin(lat);
+        const pts = [];
+        for (let i = 0; i <= 24; i++) {
+          const lon = (i / 24) * Math.PI * 2;
+          pts.push({ cLat, sLat, lon });
+        }
+        latitudes.push(pts);
+      }
+      return { meridians, latitudes, cTilt: Math.cos(0.34), sTilt: Math.sin(0.34) };
+    }
+
+    getGlowSprite(color) {
+      if (this._glowSprites[color]) return this._glowSprites[color];
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.32, color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      this._glowSprites[color] = c;
+      return c;
+    }
+
+    drawGlowHalo(ctx, x, y, radius, color, alpha = 0.32) {
+      const sp = this.getGlowSprite(color);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sp, x - radius, y - radius, radius * 2, radius * 2);
+      ctx.restore();
+    }
+
+    drawGlowLine(ctx, x1, y1, x2, y2, color, width = 2.2, alpha = 0.92, dashed = null, dashOff = 0) {
+      ctx.save();
+      if (dashed) {
+        ctx.setLineDash(dashed);
+        ctx.lineDashOffset = dashOff;
+      }
+      // Soft outer neon plasma aura (zero Gaussian blur pass!)
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha * 0.22;
+      ctx.lineWidth = width * 3.1;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      // Crisp bright inner core
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    syncGpuModeBtn() {
+      const b = document.getElementById("btn-gpu-mode");
+      if (!b) return;
+      b.textContent = this.gpuMode === "cool" ? "GPU: COOL" : "GPU: MAX";
+      b.classList.toggle("muted", false);
+    }
+
+    toggleGpuMode() {
+      this.audio.click();
+      this.gpuMode = this.gpuMode === "cool" ? "max" : "cool";
+      this.profile.gpuMode = this.gpuMode;
+      this.saveProfile();
+      this.syncGpuModeBtn();
+      this.resizeCanvas();
     }
 
     computeLocalDaily() {
@@ -112,11 +216,13 @@
         endlessTier: 1,
         burnedRelays: [],
         selectedRelays: ["reykjavik", "zurich", "osaka"],
-        consumables: { emp_spike: 1, ghost_clone: 1, zero_inject: 1 },
+        consumables: { emp_spike: 1, ghost_clone: 1, zero_inject: 1, blackout_scrub: 1 },
         ownedMods: ["stock"],
         equippedMod: "stock",
         theme: "cyan",
-        upgrades: { deckRam: 0, zeroDay: 0, ghostScrubber: 0, exfilPipe: 0, chaffSuite: 0 },
+        gpuMode: "cool",
+        bestTimes: {},
+        upgrades: { deckRam: 0, zeroDay: 0, ghostScrubber: 0, exfilPipe: 0, chaffSuite: 0, crewUplink: 0 },
         stats: { opsWon: 0, ghostRuns: 0, relaysBurned: 0, totalCredits: 300 },
       };
       try {
@@ -134,6 +240,7 @@
           ...parsed,
           upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) },
           consumables: { ...def.consumables, ...(parsed.consumables || {}) },
+          bestTimes: { ...(parsed.bestTimes || {}) },
           stats: { ...def.stats, ...(parsed.stats || {}) },
         };
       } catch {
@@ -162,6 +269,7 @@
       document.documentElement.style.setProperty("--cyan", th.accent);
       document.documentElement.style.setProperty("--border", th.accentSoft);
       this.saveProfile();
+      if (this.bgCache) this.rebuildBgCache();
     }
 
     getMaxAgents() {
@@ -268,6 +376,9 @@
         });
       }
 
+      const btnGpu = document.getElementById("btn-gpu-mode");
+      if (btnGpu) btnGpu.addEventListener("click", () => this.toggleGpuMode());
+
       document.getElementById("btn-crt").addEventListener("click", () => {
         this.audio.click();
         this.crtEnabled = !this.crtEnabled;
@@ -298,6 +409,55 @@
         });
       });
 
+      const btnPause = document.getElementById("btn-pause-op");
+      if (btnPause) btnPause.addEventListener("click", () => this.togglePause());
+      const btnOpMenu = document.getElementById("btn-op-menu");
+      if (btnOpMenu) {
+        btnOpMenu.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.audio.click();
+          document.querySelector(".topbar")?.classList.toggle("mobile-menu-open");
+        });
+      }
+      const btnCloseMenu = document.getElementById("btn-close-menu");
+      if (btnCloseMenu) {
+        btnCloseMenu.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.audio.click();
+          document.querySelector(".topbar")?.classList.remove("mobile-menu-open");
+        });
+      }
+      document.addEventListener("click", (e) => {
+        const tb = document.querySelector(".topbar");
+        if (tb && tb.classList.contains("mobile-menu-open") && !tb.contains(e.target) && e.target.id !== "btn-op-menu") {
+          tb.classList.remove("mobile-menu-open");
+        }
+      });
+      const commsEl = document.getElementById("comms-banner");
+      if (commsEl) {
+        commsEl.addEventListener("click", () => {
+          if (this.isLandscapeOverlayMode()) commsEl.classList.add("toast-hidden");
+          else commsEl.classList.toggle("expanded");
+        });
+      }
+      const btnCloseDeck = document.getElementById("btn-close-deck");
+      if (btnCloseDeck) btnCloseDeck.addEventListener("click", () => { this.audio.click(); this.closeDeckOverlay(); });
+      const bindLandTrig = (id, tab) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("click", () => {
+          this.audio.click();
+          const deck = document.getElementById("deck-side");
+          if (deck && deck.classList.contains("overlay-open") && this.mobileDeckTab === tab) {
+            this.closeDeckOverlay();
+          } else {
+            this.openDeckOverlay(tab, this.op ? this.op.nodeMap[this.selectedNodeId] : null);
+          }
+        });
+      };
+      bindLandTrig("btn-land-actions", "actions");
+      bindLandTrig("btn-land-swarms", "swarms");
+      bindLandTrig("btn-land-log", "log");
       document.getElementById("btn-burn-relay").addEventListener("click", () => this.burnOuterRelay());
       document.getElementById("btn-jack-out").addEventListener("click", () => this.jackOut(false));
       document.getElementById("btn-map-extract").addEventListener("click", () => this.jackOut(false));
@@ -331,9 +491,10 @@
         this.fetchLeaderboard();
       });
 
-      // ICE-Breaker modal buttons
+      // ICE-Breaker modal buttons + direct canvas tap support!
       document.getElementById("btn-ice-strike").addEventListener("click", () => this.strikeIceRing());
       document.getElementById("btn-ice-cancel").addEventListener("click", () => this.closeIceModal());
+      if (this.iceCanvas) this.iceCanvas.addEventListener("click", () => this.strikeIceRing());
 
       // Terminal form
       const termForm = document.getElementById("term-form");
@@ -369,7 +530,11 @@
         this.audio.init();
         const p = getPos(e);
         const hit = this.hitTestNode(p.x, p.y);
-        if (hit) this.selectNode(hit.id);
+        if (hit) {
+          this.selectNode(hit.id, true);
+        } else if (this.isLandscapeOverlayMode()) {
+          this.closeDeckOverlay();
+        }
       });
 
       // Global hotkeys
@@ -386,6 +551,8 @@
         if (this.view !== "op" || !this.op || this.op.ended) return;
         if (document.activeElement && document.activeElement.id === "term-input") return;
         const k = e.key.toLowerCase();
+        if (k === "p") { this.togglePause(); return; }
+        if (this.op.paused) return;
         if (k === "1") this.triggerNodeAction("recon");
         else if (k === "2") this.triggerNodeAction("stealth_breach");
         else if (k === "3") this.triggerNodeAction("burst_breach");
@@ -400,9 +567,11 @@
         else if (k === "z") this.useConsumable("emp_spike");
         else if (k === "c") this.useConsumable("ghost_clone");
         else if (k === "v") this.useConsumable("zero_inject");
+        else if (k === "g") this.useConsumable("blackout_scrub");
         else if (e.key === "F1") { e.preventDefault(); this.callCrew("kraken"); }
         else if (e.key === "F2") { e.preventDefault(); this.callCrew("zeromint"); }
         else if (e.key === "F3") { e.preventDefault(); this.callCrew("phantomix"); }
+        else if (e.key === "F4") { e.preventDefault(); this.callCrew("nyx"); }
         else if (k === "b") this.burnOuterRelay();
         else if (k === "x") this.jackOut(false);
         else if (k === "/") {
@@ -412,6 +581,19 @@
           termInput.focus();
         }
       });
+
+      const btnRetry = document.getElementById("btn-debrief-retry");
+      if (btnRetry) {
+        btnRetry.addEventListener("click", () => {
+          this.audio.click();
+          if (this.lastContractTemplate) {
+            this.audio.breachStart();
+            this.startOp(JSON.parse(JSON.stringify(this.lastContractTemplate)));
+          } else {
+            this.showHub();
+          }
+        });
+      }
 
       document.getElementById("btn-debrief-continue").addEventListener("click", () => {
         this.audio.click();
@@ -431,21 +613,203 @@
       document.querySelectorAll(".hub-pane").forEach((p) => p.classList.toggle("active-pane", p.dataset.pane === this.hubTab));
     }
 
+    isLandscapeOverlayMode() {
+      return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+    }
+
+    openDeckOverlay(tab = null, anchorNode = null) {
+      const deck = document.getElementById("deck-side");
+      if (!deck) return;
+      if (tab) {
+        this.mobileDeckTab = tab;
+        this.updateMobileDeckTabs();
+      }
+      if (this.isLandscapeOverlayMode()) {
+        deck.classList.add("overlay-open");
+        if (anchorNode && anchorNode.x >= 0.54) {
+          deck.classList.add("dock-left");
+          deck.classList.remove("dock-right");
+        } else {
+          deck.classList.add("dock-right");
+          deck.classList.remove("dock-left");
+        }
+      }
+      this._syncLandTriggerState();
+    }
+
+    closeDeckOverlay() {
+      const deck = document.getElementById("deck-side");
+      if (deck) deck.classList.remove("overlay-open", "dock-left", "dock-right");
+      this._syncLandTriggerState();
+    }
+
+    _syncLandTriggerState() {
+      const deck = document.getElementById("deck-side");
+      const open = deck && deck.classList.contains("overlay-open");
+      const map = { "btn-land-actions": "actions", "btn-land-swarms": "swarms", "btn-land-log": "log" };
+      for (const [id, tab] of Object.entries(map)) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active", !!(open && this.mobileDeckTab === tab));
+      }
+    }
+
     updateMobileDeckTabs() {
-      document.querySelectorAll(".deck-tab").forEach((b) => b.classList.toggle("active", b.dataset.dtab === this.mobileDeckTab));
+      document.querySelectorAll(".deck-tab[data-dtab]").forEach((b) => b.classList.toggle("active", b.dataset.dtab === this.mobileDeckTab));
       document.querySelectorAll(".deck-pane").forEach((p) => p.classList.toggle("active-dpane", p.dataset.dpane === this.mobileDeckTab));
+      this._syncLandTriggerState();
+    }
+
+    syncMobileSupportDock() {
+      const strip = document.querySelector(".support-strips");
+      const pane = document.getElementById("mobile-support-pane");
+      const crew = document.getElementById("crew-bar");
+      const cons = document.getElementById("consumable-bar");
+      if (!strip || !pane || !crew || !cons) return;
+      const isMobilePortrait = window.innerWidth <= 1060 && window.innerHeight > 520;
+      if (isMobilePortrait) {
+        if (crew.parentElement !== pane) pane.appendChild(crew);
+        if (cons.parentElement !== pane) pane.appendChild(cons);
+        strip.classList.add("docked-in-tab");
+        this.closeDeckOverlay();
+      } else {
+        const triggers = strip.querySelector(".land-deck-triggers");
+        if (crew.parentElement !== strip) strip.insertBefore(crew, triggers || null);
+        if (cons.parentElement !== strip) strip.insertBefore(cons, triggers || null);
+        strip.classList.remove("docked-in-tab");
+        if (this.mobileDeckTab === "support") {
+          this.mobileDeckTab = "actions";
+          this.updateMobileDeckTabs();
+        }
+      }
+      if (this.op) this.renderConsumableBar();
     }
 
     resizeCanvas() {
+      this.syncMobileSupportDock();
       const wrap = document.getElementById("canvas-wrap");
       if (!wrap) return;
       const rect = wrap.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const maxDpr = this.gpuMode === "cool" ? 1.65 : 2.0;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       this.canvasW = Math.max(300, Math.floor(rect.width));
-      this.canvasH = Math.max(260, Math.floor(rect.height));
+      this.canvasH = Math.max(200, Math.floor(rect.height));
       this.canvas.width = Math.floor(this.canvasW * dpr);
       this.canvas.height = Math.floor(this.canvasH * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.bgCache.width = this.canvas.width;
+      this.bgCache.height = this.canvas.height;
+      this.bgCacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.rebuildBgCache();
+    }
+
+    // Pre-bakes high-detail OLED Hex-PCB backdrop, World Map header & Corp Crest ONCE per op/resize!
+    rebuildBgCache() {
+      const ctx = this.bgCacheCtx;
+      if (!ctx) return;
+      const w = this.canvasW;
+      const h = this.canvasH;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Deep OLED radial spotlight gradient
+      const bgGrad = ctx.createRadialGradient(w * 0.5, (h + 66) * 0.52, 24, w * 0.5, (h + 66) * 0.52, Math.max(w, h) * 0.72);
+      bgGrad.addColorStop(0, "#0a172c");
+      bgGrad.addColorStop(0.55, "#060c18");
+      bgGrad.addColorStop(1, "#03060c");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Crisp Cyber-Hex Honeycomb Tactical Lattice (baked once = zero per-frame stroke cost!)
+      const r = 24;
+      const dx = r * 1.5;
+      const dy = r * Math.sqrt(3);
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.048)";
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      for (let col = -1; col * dx < w + r; col++) {
+        const cx = col * dx;
+        const yOff = (col & 1) ? dy * 0.5 : 0;
+        for (let row = 1; row * dy + yOff < h + r; row++) {
+          const cy = row * dy + yOff;
+          if (cy < 62) continue;
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i;
+            const px = cx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        }
+      }
+      ctx.stroke();
+
+      // 3. Corner PCB Motherboard Traces & Micro-Vias
+      ctx.save();
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.12)";
+      ctx.fillStyle = "rgba(0, 240, 255, 0.22)";
+      ctx.lineWidth = 1.2;
+      const drawTrace = (pts) => {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.stroke();
+        const [lx, ly] = pts[pts.length - 1];
+        ctx.beginPath();
+        ctx.arc(lx, ly, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawTrace([[10, 82], [44, 82], [58, 96], [96, 96]]);
+      drawTrace([[10, 94], [32, 94], [46, 108]]);
+      drawTrace([[w - 10, 82], [w - 48, 82], [w - 64, 98], [w - 104, 98]]);
+      drawTrace([[w - 10, h - 18], [w - 52, h - 18], [w - 68, h - 34], [w - 114, h - 34]]);
+      drawTrace([[10, h - 36], [38, h - 36], [52, h - 50]]);
+
+      // Precision margin telemetry ticks
+      ctx.fillStyle = "rgba(116, 140, 166, 0.34)";
+      ctx.font = "700 8px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      for (let i = 0; i < 4; i++) {
+        const ty = 98 + i * ((h - 140) / 3);
+        ctx.fillRect(4, ty, 5, 1);
+        ctx.fillText(`0x${((i + 1) * 32).toString(16).toUpperCase()}`, 12, ty + 3);
+      }
+      ctx.restore();
+
+      // 4. Holographic Corporate Crest Watermark (pre-baked static base!)
+      if (this.op && window.GHOST_VECTORS) {
+        const cid = this.op.contract.isEndless || this.op.contract.isDaily ? "endless" : this.op.contract.id;
+        const corpDef = window.GHOST_VECTORS.corps[cid];
+        if (corpDef) {
+          const wmImg = window.GHOST_VECTORS.getSprite("corp_" + cid, corpDef.svg);
+          if (wmImg && wmImg.complete && wmImg.naturalWidth > 0) {
+            const sz = Math.min(w, h) * 0.42;
+            ctx.save();
+            ctx.globalAlpha = 0.085;
+            ctx.drawImage(wmImg, w / 2 - sz / 2, (h + 66) / 2 - sz / 2, sz, sz);
+            ctx.restore();
+          } else if (wmImg && !wmImg._gwRebuildHook) {
+            wmImg._gwRebuildHook = true;
+            wmImg.addEventListener("load", () => this.rebuildBgCache(), { once: true });
+          }
+        }
+      }
+
+      // 5. Top Bounce-Chain Bay + SVG World Map Backdrop
+      ctx.fillStyle = "rgba(6, 11, 22, 0.88)";
+      ctx.fillRect(0, 0, w, 66);
+      if (window.GHOST_VECTORS && window.GHOST_VECTORS.worldMap) {
+        const mapImg = window.GHOST_VECTORS.getSprite("world_map", window.GHOST_VECTORS.worldMap);
+        if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
+          ctx.drawImage(mapImg, 0, 2, w, 62);
+        } else if (mapImg && !mapImg._gwRebuildHook) {
+          mapImg._gwRebuildHook = true;
+          mapImg.addEventListener("load", () => this.rebuildBgCache(), { once: true });
+        }
+      }
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.22)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, 66);
+      ctx.lineTo(w, 66);
+      ctx.stroke();
     }
 
     // ── Command Hub ──────────────────────────────────────────────────────────
@@ -453,6 +817,8 @@
       this.closeIceModal();
       this.view = "hub";
       this.op = null;
+      document.body.classList.remove("in-op");
+      document.querySelector(".topbar")?.classList.remove("mobile-menu-open");
       this.audio.setTension(0);
       this.audio.setMood("hub");
       document.getElementById("screen-hub").classList.remove("hidden");
@@ -547,8 +913,9 @@
       const mDot = document.getElementById("dot-market");
       if (mDot) mDot.classList.toggle("hidden", !canAffordAny);
 
+      const totalDossiers = window.GHOST_DATA.contracts.filter((c) => !!c.dossier).length;
       const dBadge = document.getElementById("count-dossier");
-      if (dBadge) dBadge.textContent = `${(this.profile.unlockedDossiers || []).length}/6`;
+      if (dBadge) dBadge.textContent = `${(this.profile.unlockedDossiers || []).length}/${totalDossiers}`;
 
       this.profile.selectedRelays = this.profile.selectedRelays.filter((id) => !this.profile.burnedRelays.includes(id));
       if (this.profile.selectedRelays.length === 0) {
@@ -612,6 +979,8 @@
       contractList.innerHTML = "";
       window.GHOST_DATA.contracts.forEach((c) => {
         const done = this.profile.completedOps.includes(c.id);
+        const best = (this.profile.bestTimes || {})[c.id];
+        const bestTag = best ? `<span class="contract-best">BEST ${best.sec.toFixed(1)}s${best.ghost ? " · GHOST ★" : ""}</span>` : "";
         const crestSvg = window.GHOST_VECTORS && window.GHOST_VECTORS.corps[c.id] ? window.GHOST_VECTORS.corps[c.id].svg : "";
         const card = document.createElement("div");
         card.className = `contract-card ${done ? "completed" : ""} ${c.isTutorial ? "tutorial-card" : ""}`;
@@ -620,7 +989,7 @@
             <div class="contract-title-wrap">
               ${crestSvg ? `<div class="corp-crest">${crestSvg}</div>` : ""}
               <div>
-                <div class="contract-code">${c.code} ${done ? '<span class="tag-done">CLEARED</span>' : c.isTutorial ? '<span class="tag-tut">START HERE</span>' : ""}</div>
+                <div class="contract-code">${c.code} ${done ? '<span class="tag-done">CLEARED</span>' : c.isTutorial ? '<span class="tag-tut">START HERE</span>' : ""}${bestTag}</div>
                 <div class="contract-corp">${c.corp} · <span class="tag-tier">${c.difficulty}</span></div>
               </div>
             </div>
@@ -878,8 +1247,13 @@
     // ── Start Operation ──────────────────────────────────────────────────────
     startOp(contract) {
       this.closeIceModal();
+      this.lastContractTemplate = JSON.parse(JSON.stringify(contract));
       this.view = "op";
       this.mobileDeckTab = "actions";
+      this._lastHotKey = "";
+      this._lastInspSig = "";
+      document.body.classList.add("in-op");
+      document.querySelector(".topbar")?.classList.remove("mobile-menu-open");
       document.getElementById("screen-hub").classList.add("hidden");
       document.getElementById("screen-debrief").classList.add("hidden");
       document.getElementById("screen-op").classList.remove("hidden");
@@ -918,8 +1292,9 @@
         fromId: h.start,
         toId: h.patrol[1 % h.patrol.length] || h.start,
         t: 0,
-        speed: contract.hunterSpeed * heatFactor * (h.role === "WATCHER" ? 1.08 : 1.0),
+        speed: contract.hunterSpeed * heatFactor * (h.role === "WATCHER" ? 1.08 : h.role === "WARDEN" ? 0.96 : 1.0),
         baitedNodeId: null,
+        wardenTargetId: null,
         scanCooldown: 0,
         stunTimer: 0,
       }));
@@ -940,6 +1315,7 @@
         timeLimit: contract.timeLimit || 0,
         timeLeft: contract.timeLimit || 0,
         elapsed: 0,
+        paused: false,
         bonusLoot: 0,
         agentsDeployed: [],
         ended: false,
@@ -950,7 +1326,8 @@
         ghostCloneTimer: 0,
         dmzFloodTimer: 0,
         zeroMintCloakTimer: 0,
-        crewCooldowns: { kraken: 0, zeromint: 0, phantomix: 0 },
+        nyxJamTimer: 0,
+        crewCooldowns: { kraken: 0, zeromint: 0, phantomix: 0, nyx: 0 },
         crewUsedCount: 0,
         mirrorTrapReady: (this.profile.equippedMod || "stock") === "mirror_trap",
         midTwistFired: false,
@@ -958,6 +1335,12 @@
         ghostReadyChimePlayed: false,
         runToken: null,
       };
+      this.rebuildBgCache();
+      const pauseBtn = document.getElementById("btn-pause-op");
+      if (pauseBtn) {
+        pauseBtn.textContent = "[P] PAUSE";
+        pauseBtn.classList.remove("paused");
+      }
 
       // Async request verified HMAC run token (gracefully stays null if offline!)
       this.requestRunToken(contract.id).then((tok) => {
@@ -979,10 +1362,11 @@
       this.audio.setTension(0);
       this.audio.setMood("stealth");
       this.log(`LINK ESTABLISHED via ${this.op.relays.map((r) => r.region).join(" → ")}`, "cyan");
-      this.log(`OUTSIDE CREW STANDBY: KRAKEN [F1] · ZERO-MINT [F2] · PHANTOM-IX [F3]`, "violet");
+      this.log(`OUTSIDE CREW STANDBY: KRAKEN [F1] · ZERO-MINT [F2] · PHANTOM-IX [F3] · NYX [F4]`, "violet");
 
       const entry = nodes.find((n) => n.entry) || nodes[0];
-      this.selectNode(entry.id);
+      this.selectNode(entry.id, false);
+      this.closeDeckOverlay();
       this.renderCrewBar();
       this.renderConsumableBar();
       this.updateTutorialBanner();
@@ -1001,6 +1385,10 @@
       if (av && window.GHOST_VECTORS && window.GHOST_VECTORS.crewAvatars) {
         av.innerHTML = window.GHOST_VECTORS.crewAvatars[speaker] || window.GHOST_VECTORS.crewAvatars.vex;
       }
+      if (this._commsTimer) clearTimeout(this._commsTimer);
+      if (this.isLandscapeOverlayMode() && (!this.op || !this.op.contract.isTutorial)) {
+        this._commsTimer = setTimeout(() => box.classList.add("toast-hidden"), 4400);
+      }
       this.audio.commsChirp();
     }
 
@@ -1009,8 +1397,10 @@
       const bar = document.getElementById("crew-bar");
       if (!bar || !this.op) return;
       bar.innerHTML = "";
+      let readyCount = 0;
       for (const c of window.GHOST_DATA.crew) {
         const cd = Math.ceil(this.op.crewCooldowns[c.id] || 0);
+        if (cd <= 0) readyCount++;
         const b = document.createElement("button");
         b.className = "crew-btn";
         b.style.setProperty("--cr-col", c.color);
@@ -1027,15 +1417,31 @@
         if (cd <= 0 && !this.op.ended) b.addEventListener("click", () => this.callCrew(c.id));
         bar.appendChild(b);
       }
+      const badge = document.getElementById("crew-ready-badge");
+      if (badge) badge.textContent = String(readyCount);
+    }
+
+    togglePause() {
+      if (!this.op || this.op.ended) return;
+      this.op.paused = !this.op.paused;
+      this.audio.pauseToggle();
+      const btn = document.getElementById("btn-pause-op");
+      if (btn) {
+        btn.textContent = this.op.paused ? "[P] RESUME" : "[P] PAUSE";
+        btn.classList.toggle("paused", this.op.paused);
+      }
+      this.log(this.op.paused ? "TACTICAL PAUSE ENGAGED — topology frozen." : "TACTICAL PAUSE RELEASED — live wire resumed.", "cyan");
     }
 
     callCrew(crewId) {
-      if (!this.op || this.op.ended) return;
+      if (!this.op || this.op.ended || this.op.paused) return;
       const crew = window.GHOST_DATA.crew.find((x) => x.id === crewId);
       if (!crew) return;
       if ((this.op.crewCooldowns[crewId] || 0) > 0) return;
 
-      this.op.crewCooldowns[crewId] = crew.cooldown;
+      const uplinkLvl = this.profile.upgrades.crewUplink || 0;
+      const cdMult = Math.max(0.42, 1 - uplinkLvl * 0.18);
+      this.op.crewCooldowns[crewId] = Math.round(crew.cooldown * cdMult);
       this.op.crewUsedCount++;
       this.audio.crewCall();
 
@@ -1081,6 +1487,46 @@
         this.spawnRipple(focus, BASE_COLORS.violet, 92);
         this.spawnPopup(focus, this.op.traceActive ? "+8.0s BGP DETOUR!" : "-28% SIEM COOLED", BASE_COLORS.violet);
         this.showComms(crew.callLine, "cyan", "phantomix", "PHANTOM-IX // BGP FIXER");
+      } else if (crewId === "nyx") {
+        // Signal Jammer: +65% active Breach/Recon boost + stun nearest Hunter 4s, OR slow all Hunters -55% for 8s!
+        this.audio.nyxJam();
+        const sel = this.op.nodeMap[this.selectedNodeId];
+        const activeTaskNode = (sel && sel.task && (sel.task.type === "breach" || sel.task.type === "recon"))
+          ? sel
+          : this.op.nodes.find((n) => n.task && (n.task.type === "breach" || n.task.type === "recon"));
+
+        if (activeTaskNode && activeTaskNode.task) {
+          activeTaskNode.task.progress = Math.min(activeTaskNode.task.duration, activeTaskNode.task.progress + activeTaskNode.task.duration * 0.65);
+          this.spawnRipple(activeTaskNode, BASE_COLORS.cyan, 82);
+          this.spawnBurst(activeTaskNode, BASE_COLORS.cyan, 18);
+          this.spawnPopup(activeTaskNode, "NYX +65% OVERRIDE!", BASE_COLORS.cyan);
+          // Also stun closest Hunter to activeTaskNode for 4.0s
+          if (this.op.hunters.length > 0) {
+            const tp = this.nodeScreenPos(activeTaskNode);
+            let nearest = this.op.hunters[0], bestD = Infinity;
+            for (const h of this.op.hunters) {
+              const ha = this.nodeScreenPos(this.op.nodeMap[h.fromId]);
+              const hb = this.nodeScreenPos(this.op.nodeMap[h.toId]);
+              const d = Math.hypot(ha.x + (hb.x - ha.x) * h.t - tp.x, ha.y + (hb.y - ha.y) * h.t - tp.y);
+              if (d < bestD) { bestD = d; nearest = h; }
+            }
+            nearest.stunTimer = Math.max(nearest.stunTimer, 4.0);
+            const hn = this.op.nodeMap[nearest.fromId];
+            if (hn) this.spawnPopup(hn, `${nearest.id} JAMMED 4s!`, BASE_COLORS.cyan);
+          }
+          this.log(`CREW SUPPORT [NYX]: Overrode ${activeTaskNode.label} +65% and stunned nearest Hunter 4s!`, "cyan");
+        } else {
+          this.op.nyxJamTimer = 8.0;
+          for (const h of this.op.hunters) {
+            const hn = this.op.nodeMap[h.fromId];
+            if (hn) {
+              this.spawnRipple(hn, BASE_COLORS.cyan, 66);
+              this.spawnPopup(hn, "SPEED -55% (8s)", BASE_COLORS.cyan);
+            }
+          }
+          this.log("CREW SUPPORT [NYX]: Phase-jammed entire SOC telemetry bus — ALL Hunters slowed -55% for 8s!", "cyan");
+        }
+        this.showComms(crew.callLine, "cyan", "nyx", "NYX // SIGNAL JAMMER");
       }
       this.renderCrewBar();
       this.renderNodeInspector();
@@ -1101,6 +1547,7 @@
         needed: 3,
         flash: 0,
         flashCol: BASE_COLORS.emerald,
+        sparks: [],
       };
       document.getElementById("ice-title").textContent = `⚡ CRACK ICE // ${node.label}`;
       document.getElementById("ice-hits").textContent = `LOCKS: 0/3`;
@@ -1127,6 +1574,11 @@
         g.hits++;
         g.flash = 0.25;
         g.flashCol = BASE_COLORS.emerald;
+        for (let i = 0; i < 12; i++) {
+          const a = g.angle + (Math.random() - 0.5) * 1.4;
+          const spd = 45 + Math.random() * 110;
+          g.sparks.push({ x: 120 + Math.cos(g.angle) * 86, y: 120 + Math.sin(g.angle) * 86, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.35 + Math.random() * 0.2 });
+        }
         this.audio.iceHit();
         document.getElementById("ice-hits").textContent = `LOCKS: ${g.hits}/${g.needed}`;
         if (g.hits >= g.needed) {
@@ -1134,7 +1586,14 @@
           this.audio.iceCrack();
           node.task.progress = node.task.duration;
           node.task.logGain = Math.round((node.task.logGain || 24) * 0.4); // stealth bonus!
-          this.spawnPopup(node, "ICE CRACKED!!", BASE_COLORS.cyan);
+          if ((this.profile.equippedMod || "stock") === "phantom_pivot") {
+            this.op.bonusLoot += 100;
+            this.op.siem = Math.max(0, this.op.siem - 14);
+            this.spawnPopup(node, "PHANTOM +100₡ -14% SIEM!", BASE_COLORS.cyan);
+            this.log(`PHANTOM PIVOT BONUS: +100₡ & -14% SIEM on perfect ICE crack!`, "cyan");
+          } else {
+            this.spawnPopup(node, "ICE CRACKED!!", BASE_COLORS.cyan);
+          }
           this.log(`ICE-BREAKER PERFECT 3/3 on ${node.label} — Instant stealth compromise!`, "cyan");
           this.closeIceModal();
         } else {
@@ -1157,34 +1616,66 @@
       const g = this.iceGame;
       g.angle = (g.angle + g.speed * dt + Math.PI * 2) % (Math.PI * 2);
       if (g.flash > 0) g.flash = Math.max(0, g.flash - dt);
+      g.sparks = (g.sparks || []).filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
 
       const ctx = this.iceCtx;
       const cx = 120, cy = 120, r = 86;
       ctx.clearRect(0, 0, 240, 240);
 
-      // Background hex ring
+      // Rotating inner cyber-hex lattice (zero shadowBlur!)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-this.time * 0.7);
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.14)";
+      ctx.lineWidth = 1.2;
+      for (const hr of [46, 64]) {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          i === 0 ? ctx.moveTo(Math.cos(a) * hr, Math.sin(a) * hr) : ctx.lineTo(Math.cos(a) * hr, Math.sin(a) * hr);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3 Lock progress segments around inner ring
+      for (let seg = 0; seg < g.needed; seg++) {
+        const a0 = -Math.PI / 2 + seg * ((Math.PI * 2) / g.needed) + 0.14;
+        const a1 = -Math.PI / 2 + (seg + 1) * ((Math.PI * 2) / g.needed) - 0.14;
+        ctx.strokeStyle = seg < g.hits ? BASE_COLORS.emerald : "rgba(75, 98, 126, 0.35)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 56, a0, a1);
+        ctx.stroke();
+      }
+
+      // Outer hex track ring
       ctx.strokeStyle = "rgba(0, 240, 255, 0.16)";
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Target sweet-spot gate arc
-      ctx.strokeStyle = g.flash > 0 ? g.flashCol : BASE_COLORS.emerald;
-      ctx.shadowColor = g.flash > 0 ? g.flashCol : BASE_COLORS.emerald;
-      ctx.shadowBlur = 14;
-      ctx.lineWidth = 12;
+      // Target sweet-spot gate arc (layered neon stroke, zero shadowBlur)
+      const gateCol = g.flash > 0 ? g.flashCol : BASE_COLORS.emerald;
+      ctx.strokeStyle = gateCol;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 22;
       ctx.beginPath();
       ctx.arc(cx, cy, r, g.targetAngle - g.gateWidth / 2, g.targetAngle + g.gateWidth / 2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, g.targetAngle - g.gateWidth / 2, g.targetAngle + g.gateWidth / 2);
+      ctx.stroke();
 
       // Rotating cyan scanner cursor
       const sx = cx + Math.cos(g.angle) * r;
       const sy = cy + Math.sin(g.angle) * r;
+      this.drawGlowHalo(ctx, sx, sy, 18, BASE_COLORS.cyan, 0.45);
       ctx.strokeStyle = "#ffffff";
-      ctx.shadowColor = BASE_COLORS.cyan;
-      ctx.shadowBlur = 12;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(g.angle) * (r - 18), cy + Math.sin(g.angle) * (r - 18));
@@ -1192,9 +1683,16 @@
       ctx.stroke();
       ctx.fillStyle = BASE_COLORS.cyan;
       ctx.beginPath();
-      ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
+
+      // Lock sparks
+      ctx.fillStyle = BASE_COLORS.emerald;
+      for (const s of g.sparks) {
+        ctx.globalAlpha = Math.max(0, s.life * 2.5);
+        ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+      }
+      ctx.globalAlpha = 1;
 
       // Center hit counter
       ctx.fillStyle = "#ffffff";
@@ -1232,6 +1730,8 @@
     renderConsumableBar() {
       const bar = document.getElementById("consumable-bar");
       if (!bar || !this.op) return;
+      const compactLand = this.isLandscapeOverlayMode();
+      const shortNames = { emp_spike: "EMP", ghost_clone: "CLONE", zero_inject: "0DAY", blackout_scrub: "SCRUB" };
       bar.innerHTML = "";
       for (const c of window.GHOST_DATA.consumables) {
         const qty = this.profile.consumables[c.id] || 0;
@@ -1240,14 +1740,15 @@
         b.style.setProperty("--c-col", c.color);
         b.disabled = qty <= 0 || this.op.ended;
         b.title = c.desc;
-        b.innerHTML = `<span>[${c.key}] ${c.name}</span><b>x${qty}</b>`;
+        const label = compactLand ? (shortNames[c.id] || c.name) : c.name;
+        b.innerHTML = `<span>[${c.key}] ${label}</span><b>x${qty}</b>`;
         b.addEventListener("click", () => this.useConsumable(c.id));
         bar.appendChild(b);
       }
     }
 
     useConsumable(id) {
-      if (!this.op || this.op.ended) return;
+      if (!this.op || this.op.ended || this.op.paused) return;
       const qty = this.profile.consumables[id] || 0;
       if (qty <= 0) {
         this.log(`Out of ${id.toUpperCase()} — restock in Black Market.`, "amber");
@@ -1293,17 +1794,36 @@
         this.spawnBurst(n, BASE_COLORS.amber, 22);
         this.spawnPopup(n, "+45% 0-DAY INJECT!", BASE_COLORS.amber);
         this.log(`0-DAY INJECT slammed ${n.label} forward by +45%!`, "amber");
+      } else if (id === "blackout_scrub") {
+        const hotNodes = this.op.nodes.filter((n) => n.owned && n.logHeat > 0);
+        if (hotNodes.length === 0) {
+          this.log("All compromised nodes already have clean logs — save your BLACKOUT SCRUB!", "amber");
+          return;
+        }
+        this.profile.consumables[id] = qty - 1;
+        this.audio.blackoutScrub();
+        for (const n of hotNodes) {
+          n.logHeat = 0;
+          this.spawnRipple(n, BASE_COLORS.violet, 68);
+          this.spawnPopup(n, "BLACKOUT CLEAN!", BASE_COLORS.emerald);
+        }
+        this.log(`BLACKOUT SCRUB WIPED ${hotNodes.length} HOT NODE(S) SIMULTANEOUSLY!`, "violet");
+        this.showComms(`Grid-wide log shredder fired — ${hotNodes.length} compromised node(s) scrubbed spotless!`, "emerald", "vex", "VEX // HANDLER");
+        this.renderNodeInspector();
       }
       this.saveProfile();
       this.renderConsumableBar();
     }
 
     // ── Node Selection & Action Deck ─────────────────────────────────────────
-    selectNode(nodeId) {
+    selectNode(nodeId, openPopup = false) {
       if (!this.op || !this.op.nodeMap[nodeId]) return;
       this.selectedNodeId = nodeId;
       this.audio.click();
       this.renderNodeInspector();
+      if (openPopup && this.isLandscapeOverlayMode()) {
+        this.openDeckOverlay("actions", this.op.nodeMap[nodeId]);
+      }
     }
 
     isNodeReachable(node) {
@@ -1329,7 +1849,13 @@
 
       document.getElementById("insp-name").textContent = n.label;
       const badge = document.getElementById("insp-type");
-      badge.textContent = n.locked ? `${dispType} · AIR-GAP LOCKED` : n.type === "HONEYPOT" && n.reconned ? "CANARY HONEYPOT!" : `${dispType} · SEC ${n.sec}`;
+      badge.textContent = n.locked
+        ? `${dispType} · AIR-GAP LOCKED`
+        : n.type === "HONEYPOT" && n.reconned
+        ? "CANARY HONEYPOT!"
+        : n.type === "SIEM_HUB" && n.owned
+        ? "SIEM HUB · -20% NOISE"
+        : `${dispType} · SEC ${n.sec}`;
       badge.className = `insp-badge ${n.type === "HONEYPOT" && n.reconned ? "danger" : n.locked ? "warn" : n.owned ? "owned" : ""}`;
 
       const statusBits = [n.owned ? "COMPROMISED" : reachable ? "ADJACENT" : "UNREACHABLE", n.reconned ? "RECONNED" : "UNSCANNED"];
@@ -1402,7 +1928,7 @@
 
     // ── Tactical Actions ─────────────────────────────────────────────────────
     triggerNodeAction(kind) {
-      if (!this.op || this.op.ended) return;
+      if (!this.op || this.op.ended || this.op.paused) return;
       const n = this.op.nodeMap[this.selectedNodeId];
       if (!n || n.task) return;
       if (!this.isNodeReachable(n)) {
@@ -1473,7 +1999,7 @@
     }
 
     deployAgent(typeId) {
-      if (!this.op || this.op.ended) return;
+      if (!this.op || this.op.ended || this.op.paused) return;
       const n = this.op.nodeMap[this.selectedNodeId];
       if (!n || !n.owned) { this.log("Compromise a node before deploying swarm agents on it.", "amber"); return; }
       if (this.op.agentsDeployed.length >= this.getMaxAgents()) { this.log("Deck RAM full! Recall an agent [D] or upgrade RAM.", "amber"); return; }
@@ -1537,6 +2063,12 @@
         this.addSiem(22);
       } else if (tw.kind === "hunter_boost") {
         for (const h of this.op.hunters) h.speed *= 1.24;
+      } else if (tw.kind === "architect_surge") {
+        this.addSiem(26);
+        for (const h of this.op.hunters) h.speed *= 1.18;
+        const core = this.op.nodes.find((n) => n.objective) || this.op.nodes[this.op.nodes.length - 1];
+        this.spawnRipple(core, BASE_COLORS.crimson, 130);
+        this.spawnPopup(core, "ARCHITECT COUNTER-TRACE!", BASE_COLORS.crimson);
       } else if (tw.kind === "emergency_hunter") {
         const core = this.op.nodes.find((n) => n.objective) || this.op.nodes[this.op.nodes.length - 1];
         const patrol = [core.id, ...this.op.nodes.slice(1, 5).map((n) => n.id)];
@@ -1561,9 +2093,11 @@
     addSiem(amount) {
       if (!this.op || this.op.ended) return;
       const hasIamBackdoor = this.op.nodes.some((n) => (n.type === "IAM" || n.type === "GATE") && n.owned);
+      const hasSiemHub = this.op.nodes.some((n) => n.type === "SIEM_HUB" && n.owned);
       const iamMod = hasIamBackdoor ? 0.85 : 1.0;
+      const siemHubMod = hasSiemHub ? 0.80 : 1.0;
       const wingMod = this.op.zeroMintCloakTimer > 0 ? 0.60 : 1.0;
-      const scaled = amount * this.op.relayStats.noiseMult * iamMod * wingMod;
+      const scaled = amount * this.op.relayStats.noiseMult * iamMod * siemHubMod * wingMod;
       this.op.siem = Math.min(100, this.op.siem + scaled);
 
       if (this.op.siem >= 100 && !this.op.traceActive) {
@@ -1580,7 +2114,7 @@
     }
 
     burnOuterRelay() {
-      if (!this.op || this.op.ended) return;
+      if (!this.op || this.op.ended || this.op.paused) return;
       const liveRelays = this.op.relays.filter((r) => !r.burned);
       if (!this.op.traceActive) { this.log("No Active Trace to burn — save your relays until SOC locks on.", "muted"); return; }
       if (liveRelays.length <= 1) { this.log("Cannot burn final live relay — JACK OUT [X] immediately!", "crimson"); return; }
@@ -1645,6 +2179,15 @@
 
         if (!this.op.contract.isEndless && !this.op.contract.isDaily && !this.profile.completedOps.includes(this.op.contract.id)) {
           this.profile.completedOps.push(this.op.contract.id);
+        }
+        // Track Personal Best clear time & Ghost medal per op
+        if (!this.profile.bestTimes) this.profile.bestTimes = {};
+        const prevBest = this.profile.bestTimes[this.op.contract.id];
+        if (!prevBest || this.op.elapsed < prevBest.sec || (ghostBonus && !prevBest.ghost)) {
+          this.profile.bestTimes[this.op.contract.id] = {
+            sec: prevBest ? Math.min(prevBest.sec, this.op.elapsed) : this.op.elapsed,
+            ghost: !!(ghostBonus || (prevBest && prevBest.ghost)),
+          };
         }
         if (this.op.contract.dossier && !(this.profile.unlockedDossiers || []).includes(this.op.contract.id)) {
           this.profile.unlockedDossiers = [...(this.profile.unlockedDossiers || []), this.op.contract.id];
@@ -1745,6 +2288,8 @@
 
     showDebrief(info) {
       this.view = "debrief";
+      document.body.classList.remove("in-op");
+      document.querySelector(".topbar")?.classList.remove("mobile-menu-open");
       document.getElementById("screen-op").classList.add("hidden");
       document.getElementById("screen-debrief").classList.remove("hidden");
       const title = document.getElementById("debrief-title");
@@ -1777,7 +2322,7 @@
       const parts = raw.trim().toLowerCase().split(/\s+/);
       const cmd = parts[0], arg = parts[1];
       if (cmd === "help") {
-        this.log("CMDS: select <node> | recon | breach | burst | ice | scrub | exfil | rip | deploy <siphon|chaff|scrubber|overclock> | kraken | zeromint | phantomix | emp | clone | inject | burn | jackout", "cyan");
+        this.log("CMDS: select <node> | recon | breach | burst | ice | scrub | exfil | rip | deploy <siphon|chaff|scrubber|overclock> | kraken | zeromint | phantomix | nyx | emp | clone | inject | blackout | pause | burn | jackout", "cyan");
         return;
       }
       if (cmd === "select" || cmd === "cd") {
@@ -1797,9 +2342,12 @@
       if (cmd === "kraken" || cmd === "ddos") return this.callCrew("kraken");
       if (cmd === "zeromint" || cmd === "wingman") return this.callCrew("zeromint");
       if (cmd === "phantomix" || cmd === "bgp") return this.callCrew("phantomix");
+      if (cmd === "nyx" || cmd === "jam") return this.callCrew("nyx");
       if (cmd === "emp") return this.useConsumable("emp_spike");
       if (cmd === "clone" || cmd === "cloak") return this.useConsumable("ghost_clone");
       if (cmd === "inject") return this.useConsumable("zero_inject");
+      if (cmd === "blackout" || cmd === "scruball") return this.useConsumable("blackout_scrub");
+      if (cmd === "pause") return this.togglePause();
       if (cmd === "burn") return this.burnOuterRelay();
       if (cmd === "jackout" || cmd === "extract" || cmd === "exit") return this.jackOut(false);
       this.log(`Unrecognized '${cmd}'. Type 'help'.`, "amber");
@@ -1834,7 +2382,7 @@
       this.popups = this.popups.filter((pp) => { pp.y -= 26 * dt; pp.life -= dt; return pp.life > 0; });
       this.shards = this.shards.filter((sh) => { sh.t += dt * 1.3; return sh.t < 1; });
 
-      if (this.view !== "op" || !this.op || this.op.ended) return;
+      if (this.view !== "op" || !this.op || this.op.ended || this.op.paused) return;
 
       const op = this.op;
       op.elapsed += dt;
@@ -1842,6 +2390,7 @@
       if (op.ghostCloneTimer > 0) op.ghostCloneTimer = Math.max(0, op.ghostCloneTimer - dt);
       if (op.dmzFloodTimer > 0) op.dmzFloodTimer = Math.max(0, op.dmzFloodTimer - dt);
       if (op.zeroMintCloakTimer > 0) op.zeroMintCloakTimer = Math.max(0, op.zeroMintCloakTimer - dt);
+      if (op.nyxJamTimer > 0) op.nyxJamTimer = Math.max(0, op.nyxJamTimer - dt);
 
       let crewDirty = false;
       for (const k of Object.keys(op.crewCooldowns)) {
@@ -1891,8 +2440,9 @@
         if (tk.noisePerSec > 0) this.addSiem(tk.noisePerSec * dt);
 
         if (tk.type === "exfil") {
+          const isDarkSiphon = (this.profile.equippedMod || "stock") === "darknet_siphon";
           n.exfilProgress = Math.min(n.exfilSize, n.exfilProgress + tk.rate * dt);
-          n.logHeat = Math.min(100, n.logHeat + (tk.mode === "rip" ? 13 : 3.2) * dt);
+          n.logHeat = Math.min(100, n.logHeat + (tk.mode === "rip" ? 13 : 3.2) * (isDarkSiphon ? 0.18 : 1.0) * dt);
           op.exfilSoundTick += dt;
           if (op.exfilSoundTick >= 0.25) {
             op.exfilSoundTick = 0;
@@ -1952,6 +2502,14 @@
               if (n.type === "IAM" || n.type === "GATE") {
                 this.spawnPopup(n, "BACKDOOR -15% SIEM", this.accentColor);
               }
+              if (n.type === "SIEM_HUB") {
+                op.siem = Math.max(0, op.siem - 35);
+                if (!op.traceActive && op.siem < 35) this.audio.setTension(0);
+                this.audio.siemDump();
+                this.spawnRipple(n, BASE_COLORS.cyan, 108);
+                this.spawnPopup(n, "SIEM PURGED -35%!", BASE_COLORS.cyan);
+                this.log(`SIEM COLLECTOR OWNED (${n.label}): Global SIEM dumped -35% & future alerts dampened -20%!`, "cyan");
+              }
               if (n.unlocks && op.nodeMap[n.unlocks]) {
                 op.nodeMap[n.unlocks].locked = false;
                 this.spawnRipple(op.nodeMap[n.unlocks], BASE_COLORS.amber, 96);
@@ -1997,8 +2555,9 @@
           node.logHeat = Math.max(0, node.logHeat - rate);
           for (const nid of op.adj[node.id]) op.nodeMap[nid].logHeat = Math.max(0, op.nodeMap[nid].logHeat - rate * 0.45);
         } else if (ag.type === "siphon") {
+          const darkSiphonMult = (this.profile.equippedMod || "stock") === "darknet_siphon" ? 1.45 : 1.0;
           if (node.bonusCredits && !node.siphonedBonus) {
-            const gain = (28 + chLvl * 10) * dt;
+            const gain = (28 + chLvl * 10) * darkSiphonMult * dt;
             op.bonusLoot += gain;
             node._siphonAcc = (node._siphonAcc || 0) + gain;
             if (node._siphonAcc >= node.bonusCredits * 0.65) {
@@ -2009,9 +2568,9 @@
           }
           if (node.objective && !node.exfilDone) {
             const pipeLvl = this.profile.upgrades.exfilPipe || 0;
-            const drip = (7.2 + chLvl * 2.2) * (1 + pipeLvl * 0.2) * dt;
+            const drip = (7.2 + chLvl * 2.2) * (1 + pipeLvl * 0.2) * darkSiphonMult * dt;
             node.exfilProgress = Math.min(node.exfilSize, node.exfilProgress + drip);
-            this.addSiem(1.3 * dt);
+            this.addSiem((darkSiphonMult > 1 ? 0.9 : 1.3) * dt);
             if (ag.pulseTimer >= 0.75) {
               ag.pulseTimer = 0;
               this.spawnPacketsFrom(node, BASE_COLORS.violet, 1);
@@ -2029,14 +2588,15 @@
         return true;
       });
 
-      // Specialist SOC Hunter Drones (WATCHER / SENTINEL / TRACER)
+      // Specialist SOC Hunter Drones (WATCHER / SENTINEL / TRACER / WARDEN)
       const dmzNode = op.nodes.find((n) => n.entry) || op.nodes[0];
+      const nyxSlow = op.nyxJamTimer > 0 ? 0.45 : 1.0;
       for (const h of op.hunters) {
         h.scanCooldown = Math.max(0, h.scanCooldown - dt);
         if (h.stunTimer > 0) { h.stunTimer = Math.max(0, h.stunTimer - dt); continue; }
         if (op.empTimer > 0) continue;
 
-        h.t += h.speed * dt;
+        h.t += h.speed * nyxSlow * dt;
         if (h.t >= 1) {
           h.t = 0;
           h.fromId = h.toId;
@@ -2089,25 +2649,54 @@
             }
           }
 
-          // Next hop priority: KRAKEN DMZ Flood > CHAFF Bait > Normal Patrol
+          // Next hop priority: KRAKEN DMZ Flood > CHAFF Bait > WARDEN Hot-Log Hunt > Normal Patrol
           const activeChaff = op.agentsDeployed.find((a) => a.type === "chaff" && a.suppressed <= 0);
           if (op.dmzFloodTimer > 0) {
             h.baitedNodeId = dmzNode.id;
+            h.wardenTargetId = null;
             h.toId = h.fromId === dmzNode.id ? h.fromId : this.nextHopToward(h.fromId, dmzNode.id);
           } else if (activeChaff) {
             h.baitedNodeId = activeChaff.nodeId;
+            h.wardenTargetId = null;
             h.toId = h.fromId === activeChaff.nodeId ? h.fromId : this.nextHopToward(h.fromId, activeChaff.nodeId);
+          } else if (h.role === "WARDEN" && op.ghostCloneTimer <= 0) {
+            h.baitedNodeId = null;
+            let hottest = null;
+            for (const cand of op.nodes) {
+              if (cand.owned && cand.logHeat >= 15 && (!hottest || cand.logHeat > hottest.logHeat)) {
+                hottest = cand;
+              }
+            }
+            if (hottest && hottest.id !== h.fromId) {
+              h.wardenTargetId = hottest.id;
+              h.toId = this.nextHopToward(h.fromId, hottest.id);
+            } else {
+              h.wardenTargetId = hottest ? hottest.id : null;
+              h.patrolIdx = (h.patrolIdx + 1) % h.patrol.length;
+              h.toId = this.nextHopToward(h.fromId, h.patrol[h.patrolIdx]);
+            }
           } else {
             h.baitedNodeId = null;
+            h.wardenTargetId = null;
             h.patrolIdx = (h.patrolIdx + 1) % h.patrol.length;
             h.toId = this.nextHopToward(h.fromId, h.patrol[h.patrolIdx]);
           }
         }
       }
 
-      if (uiDirty) {
-        this.renderNodeInspector();
-        this.updateTutorialBanner();
+      // Live 4Hz selected-node inspector telemetry sync (keeps HOT LOGS / VAULT % & SCRUB button crisp!)
+      this._inspRefreshTimer += dt;
+      if (uiDirty || this._inspRefreshTimer >= 0.25) {
+        this._inspRefreshTimer = 0;
+        const sel = op.nodeMap[this.selectedNodeId];
+        if (sel) {
+          const sig = `${sel.id}|${sel.owned}|${sel.reconned}|${sel.locked}|${sel.logHeat > 0}|${Math.round(sel.logHeat)}|${Math.round(sel.exfilProgress)}|${sel.task ? sel.task.type : ""}`;
+          if (uiDirty || sig !== this._lastInspSig) {
+            this._lastInspSig = sig;
+            this.renderNodeInspector();
+          }
+        }
+        if (uiDirty) this.updateTutorialBanner();
       }
       this.updateOpHUD();
     }
@@ -2147,12 +2736,32 @@
       } else if (op.empTimer > 0) {
         traceBox.classList.remove("danger");
         traceBox.textContent = `EMP: ${op.empTimer.toFixed(1)}s`;
+      } else if (op.nyxJamTimer > 0) {
+        traceBox.classList.remove("danger");
+        traceBox.textContent = `JAM: ${op.nyxJamTimer.toFixed(1)}s`;
       } else if (op.ghostCloneTimer > 0) {
         traceBox.classList.remove("danger");
         traceBox.textContent = `CLOAK: ${op.ghostCloneTimer.toFixed(1)}s`;
       } else {
         traceBox.classList.remove("danger");
         traceBox.textContent = `TRACE: DARK`;
+      }
+
+      // Live Ghost Bonus Status Pill
+      const hotList = op.nodes.filter((n) => n.logHeat >= 10);
+      const ghostPill = document.getElementById("ghost-pill");
+      if (ghostPill) {
+        ghostPill.classList.remove("ready", "warn", "danger");
+        if (op.traceActive) {
+          ghostPill.classList.add("danger");
+          ghostPill.textContent = "GHOST: BLOWN";
+        } else if (hotList.length > 0) {
+          ghostPill.classList.add("warn");
+          ghostPill.textContent = `HOT LOGS: ${hotList.length}`;
+        } else {
+          ghostPill.classList.add("ready");
+          ghostPill.textContent = "GHOST: LIVE";
+        }
       }
 
       const clockBox = document.getElementById("clock-pill");
@@ -2179,11 +2788,12 @@
       jackBtn.textContent = allDone ? `[X] EXTRACT` : `[X] JACK OUT`;
       jackBtn.classList.toggle("extract-ready", allDone);
 
-      // Crystal-Clear On-Map Extract CTA Banner!
+      // Crystal-Clear On-Map Extract CTA Banner + Clickable Hot-Node Jump Chips!
       const ctaBar = document.getElementById("extract-cta-bar");
       const ctaMsg = document.getElementById("extract-cta-msg");
+      const hotChips = document.getElementById("extract-hot-chips");
       if (allDone && !op.ended) {
-        const hotCount = op.nodes.filter((n) => n.logHeat >= 10).length;
+        const hotCount = hotList.length;
         ctaBar.classList.remove("hidden");
         if (!op.extractChimePlayed) {
           op.extractChimePlayed = true;
@@ -2192,6 +2802,7 @@
         if (hotCount === 0 && !op.traceActive) {
           ctaBar.classList.remove("hot");
           ctaMsg.textContent = "★ ALL LOGS CLEAN — +40% GHOST BONUS LOCKED! READY TO VANISH:";
+          if (hotChips) { hotChips.classList.add("hidden"); this._lastHotKey = ""; }
           if (!op.ghostReadyChimePlayed) {
             op.ghostReadyChimePlayed = true;
             this.audio.extractReady();
@@ -2199,43 +2810,77 @@
           }
         } else if (hotCount > 0 && !op.traceActive) {
           ctaBar.classList.add("hot");
-          ctaMsg.textContent = `VAULT SECURED! Scrub ${hotCount} hot node(s) for +40% Ghost Bonus — or extract now:`;
+          ctaMsg.textContent = `VAULT SECURED! Scrub ${hotCount} hot node(s) for +40% Ghost Bonus (or pop [G] BLACKOUT SCRUB):`;
+          if (hotChips) {
+            const key = hotList.map((n) => `${n.id}:${Math.round(n.logHeat)}`).join(",");
+            if (key !== this._lastHotKey) {
+              this._lastHotKey = key;
+              hotChips.classList.remove("hidden");
+              hotChips.innerHTML = "";
+              for (const hn of hotList) {
+                const chip = document.createElement("button");
+                chip.className = "hot-chip";
+                chip.textContent = `⌖ ${hn.label} (${Math.round(hn.logHeat)}%)`;
+                chip.addEventListener("click", () => {
+                  this.selectNode(hn.id, true);
+                  this.mobileDeckTab = "actions";
+                  this.updateMobileDeckTabs();
+                });
+                hotChips.appendChild(chip);
+              }
+            }
+          }
         } else {
           ctaBar.classList.remove("hot");
           ctaMsg.textContent = "VAULT SECURED UNDER TRACE — GET OFF THE WIRE NOW!";
+          if (hotChips) { hotChips.classList.add("hidden"); this._lastHotKey = ""; }
         }
       } else {
         ctaBar.classList.add("hidden");
       }
     }
 
-    // ── Visual FX Helpers ────────────────────────────────────────────────────
+    // ── Visual FX Helpers (Zero-Cook Capped Pools & Closest-Node Hit Test) ───
     nodeScreenPos(n) {
-      const topPad = 82, botPad = 42, xPad = 34;
+      const compactW = this.canvasW < 520;
+      const compactH = this.canvasH < 310;
+      const topPad = compactH ? 72 : compactW ? 76 : 82;
+      const botPad = compactH ? 28 : compactW ? 26 : 42;
+      const xPad = compactW ? 26 : 34;
       return { x: xPad + n.x * (this.canvasW - xPad * 2), y: topPad + n.y * (this.canvasH - topPad - botPad) };
     }
 
     hitTestNode(px, py) {
+      let best = null, bestDist = (this.canvasW < 520 || this.canvasH < 310) ? 32 : 36;
       for (const n of this.op.nodes) {
         const pos = this.nodeScreenPos(n);
-        if (Math.hypot(px - pos.x, py - pos.y) <= 30) return n;
+        const d = Math.hypot(px - pos.x, py - pos.y);
+        if (d <= bestDist) { bestDist = d; best = n; }
       }
-      return null;
+      return best;
     }
 
     spawnRipple(node, color, maxR = 60) {
+      if (this.ripples.length > 22) this.ripples.shift();
       const p = this.nodeScreenPos(node);
       this.ripples.push({ x: p.x, y: p.y, r: 14, maxR, color, alpha: 0.92 });
     }
 
     spawnPopup(node, text, color = this.accentColor) {
+      if (this.popups.length > 18) this.popups.shift();
       const p = this.nodeScreenPos(node);
-      this.popups.push({ x: p.x, y: p.y - 24, text, color, life: 1.45, maxLife: 1.45 });
+      let py = p.y - 24;
+      for (const ex of this.popups) {
+        if (Math.abs(ex.x - p.x) < 42 && Math.abs(ex.y - py) < 15) py -= 15;
+      }
+      this.popups.push({ x: p.x, y: py, text, color, life: 1.45, maxLife: 1.45 });
     }
 
     spawnBurst(node, color, count = 16) {
       const p = this.nodeScreenPos(node);
-      for (let i = 0; i < count; i++) {
+      const room = Math.max(0, 96 - this.particles.length);
+      const n = Math.min(count, room);
+      for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
         const spd = 45 + Math.random() * 145;
         this.particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, color, life: 0.45 + Math.random() * 0.45, size: 1.6 + Math.random() * 2.4 });
@@ -2243,23 +2888,28 @@
     }
 
     spawnExfilShard(node, color) {
+      if (this.shards.length > 26) this.shards.shift();
       const p = this.nodeScreenPos(node);
       this.shards.push({ x0: p.x, y0: p.y, x1: 42 + Math.random() * (this.canvasW - 84), y1: 42, t: 0, color });
     }
 
     spawnPacketsTo(targetNode, color, count = 4) {
       const srcNode = this.getPivotSource(targetNode.id) || targetNode;
-      for (let i = 0; i < count; i++) this.packets.push({ fromId: srcNode.id, toId: targetNode.id, t: -i * 0.14, speed: 1.7, color });
+      for (let i = 0; i < count && this.packets.length < 36; i++) {
+        this.packets.push({ fromId: srcNode.id, toId: targetNode.id, t: -i * 0.14, speed: 1.7, color });
+      }
     }
 
     spawnPacketsFrom(srcNode, color, count = 2) {
       const nbs = this.op.adj[srcNode.id];
       const dst = nbs.find((id) => this.op.nodeMap[id].owned) || nbs[0];
       if (!dst) return;
-      for (let i = 0; i < count; i++) this.packets.push({ fromId: srcNode.id, toId: dst, t: 0, speed: 1.9, color });
+      for (let i = 0; i < count && this.packets.length < 36; i++) {
+        this.packets.push({ fromId: srcNode.id, toId: dst, t: 0, speed: 1.9, color });
+      }
     }
 
-    // ── Live 16-Bar LED FFT Spectrum Visualizer (Topbar) ─────────────────────
+    // ── Live 16-Bar LED FFT Spectrum Visualizer (20 FPS Throttled) ───────────
     renderFftBars(fft) {
       if (!this.fftCtx) return;
       const ctx = this.fftCtx;
@@ -2273,50 +2923,80 @@
       }
     }
 
-    // ── 3D-Projected Rotating Wireframe Globe (Pure Math, Zero GPU Cook) ─────
+    // ── Precomputed Depth-Shaded 3D Wireframe Globe + Orbital Ring ───────────
     draw3DGlobe(ctx, cx, cy, rad, bass) {
-      ctx.save();
+      const gt = this._globeTrig;
       const rotY = this.time * 0.22;
-      const tilt = 0.34;
-      const scaleR = rad * (1 + bass * 0.055);
-      ctx.strokeStyle = this.op && this.op.traceActive ? `rgba(255,42,85,${0.09 + bass * 0.08})` : `rgba(0,240,255,${0.08 + bass * 0.07})`;
+      const scaleR = rad * (1 + bass * 0.05);
+      const isTrace = this.op && this.op.traceActive;
+      const rgb = isTrace ? "255,42,85" : "0,240,255";
+
+      ctx.save();
       ctx.lineWidth = 1;
 
-      const proj = (lat, lon) => {
-        const x0 = Math.cos(lat) * Math.sin(lon + rotY);
-        const y0 = Math.sin(lat);
-        const z0 = Math.cos(lat) * Math.cos(lon + rotY);
-        const y1 = y0 * Math.cos(tilt) - z0 * Math.sin(tilt);
-        const z1 = y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
+      const proj = (pt) => {
+        const a = pt.lon + rotY;
+        const x0 = pt.cLat * Math.sin(a);
+        const y0 = pt.sLat;
+        const z0 = pt.cLat * Math.cos(a);
+        const y1 = y0 * gt.cTilt - z0 * gt.sTilt;
+        const z1 = y0 * gt.sTilt + z0 * gt.cTilt;
         return { x: cx + x0 * scaleR, y: cy + y1 * scaleR, z: z1 };
       };
 
-      // Longitude meridians
-      for (let m = 0; m < 8; m++) {
-        const lon = (m / 8) * Math.PI * 2;
+      // Back hemisphere (soft depth fade) & Front hemisphere (crisp bright wireframe)
+      for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass === 0 ? `rgba(${rgb},0.042)` : `rgba(${rgb},${(0.13 + bass * 0.08).toFixed(3)})`;
         ctx.beginPath();
-        for (let i = 0; i <= 24; i++) {
-          const lat = -Math.PI / 2 + (i / 24) * Math.PI;
-          const pt = proj(lat, lon);
-          i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+        for (const pts of gt.meridians) {
+          let drawing = false;
+          for (let i = 0; i < pts.length; i++) {
+            const p = proj(pts[i]);
+            const inPass = pass === 0 ? p.z < 0 : p.z >= 0;
+            if (inPass) {
+              if (!drawing) { ctx.moveTo(p.x, p.y); drawing = true; }
+              else ctx.lineTo(p.x, p.y);
+            } else {
+              drawing = false;
+            }
+          }
+        }
+        for (const pts of gt.latitudes) {
+          let drawing = false;
+          for (let i = 0; i < pts.length; i++) {
+            const p = proj(pts[i]);
+            const inPass = pass === 0 ? p.z < 0 : p.z >= 0;
+            if (inPass) {
+              if (!drawing) { ctx.moveTo(p.x, p.y); drawing = true; }
+              else ctx.lineTo(p.x, p.y);
+            } else {
+              drawing = false;
+            }
+          }
         }
         ctx.stroke();
       }
-      // Latitude rings
-      for (let l = -2; l <= 2; l++) {
-        const lat = (l / 3) * (Math.PI / 2);
+
+      // Orbiting equatorial relay ring + 3 glowing telemetry beacons
+      ctx.strokeStyle = `rgba(${rgb},0.16)`;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, scaleR * 1.18, scaleR * 0.34, -0.18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 3; k++) {
+        const ang = this.time * 0.55 + (k * Math.PI * 2) / 3;
+        const ox = cx + Math.cos(ang) * scaleR * 1.18;
+        const oy = cy + Math.sin(ang) * scaleR * 0.34;
+        ctx.fillStyle = isTrace ? BASE_COLORS.crimson : this.accentColor;
         ctx.beginPath();
-        for (let i = 0; i <= 28; i++) {
-          const lon = (i / 28) * Math.PI * 2;
-          const pt = proj(lat, lon);
-          i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.stroke();
+        ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
 
-    // ── 60/120 FPS Audio-Reactive Canvas2D Renderer ──────────────────────────
+    // ── Zero-ShadowBlur High-Detail Tactical Canvas2D Renderer ───────────────
     renderCanvas(fft) {
       const ctx = this.ctx;
       const w = this.canvasW;
@@ -2326,81 +3006,76 @@
       ctx.save();
       if (this.shake > 0.2) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
 
-      ctx.fillStyle = BASE_COLORS.bg;
-      ctx.fillRect(0, 0, w, h);
+      // 0. Instant 1-blit pre-baked OLED Hex-PCB Backdrop + World Map + Corp Crest!
+      ctx.drawImage(this.bgCache, 0, 0, w, h);
 
-      // Audio-reactive tactical grid
-      ctx.strokeStyle = `rgba(0, 240, 255, ${(0.038 + bass * 0.045).toFixed(3)})`;
-      ctx.lineWidth = 1;
-      const gs = 34;
-      ctx.beginPath();
-      for (let x = 0; x < w; x += gs) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
-      for (let y = 0; y < h; y += gs) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
-      ctx.stroke();
+      // Subtle trace alert perimeter pulse (pure lightweight 4-edge fill, zero blur!)
+      if (this.op && this.op.traceActive) {
+        const pulseA = 0.08 + Math.abs(Math.sin(this.time * 5.2)) * 0.09;
+        ctx.strokeStyle = `rgba(255,42,85,${pulseA.toFixed(3)})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 71, w - 10, h - 76);
+      }
 
-      // 3D Rotating Wireframe Globe behind map
+      // Depth-shaded 3D Rotating Wireframe Globe behind topology
       this.draw3DGlobe(ctx, w * 0.5, (h + 66) * 0.5, Math.min(w, h) * 0.36, bass);
 
-      // Radar sweep
-      const sweepX = ((this.time * 58) % (w + 180)) - 90;
+      // Tactical horizontal sonar sweep bar
+      const sweepX = ((this.time * 54) % (w + 180)) - 90;
       const grad = ctx.createLinearGradient(sweepX - 70, 0, sweepX + 12, 0);
       grad.addColorStop(0, "rgba(0,240,255,0)");
-      grad.addColorStop(1, this.op && this.op.traceActive ? "rgba(255,42,85,0.09)" : "rgba(0,240,255,0.055)");
+      grad.addColorStop(1, this.op && this.op.traceActive ? "rgba(255,42,85,0.095)" : "rgba(0,240,255,0.06)");
       ctx.fillStyle = grad;
-      ctx.fillRect(sweepX - 70, 0, 82, h);
+      ctx.fillRect(sweepX - 70, 67, 82, h - 67);
 
       if (!this.op) { ctx.restore(); return; }
 
-      // Holographic Corporate Crest Watermark (pulses with YuE2 bass!)
-      if (window.GHOST_VECTORS) {
-        const cid = this.op.contract.isEndless || this.op.contract.isDaily ? "endless" : this.op.contract.id;
-        const corpDef = window.GHOST_VECTORS.corps[cid];
-        if (corpDef) {
-          const wmImg = window.GHOST_VECTORS.getSprite("corp_" + cid, corpDef.svg);
-          if (wmImg && wmImg.complete && wmImg.naturalWidth > 0) {
-            const sz = Math.min(w, h) * (0.39 + bass * 0.04);
-            ctx.save();
-            ctx.globalAlpha = 0.08 + bass * 0.05;
-            ctx.drawImage(wmImg, w / 2 - sz / 2, (h + 66) / 2 - sz / 2, sz, sz);
-            ctx.restore();
-          }
-        }
-      }
-
-      // 1. Curved Bounce-Chain Arcs + Vector World Map
+      // 1. Curved Bounce-Chain Arcs + Live Trace Burn (zero shadowBlur!)
       this.drawBounceChainArcs(ctx, w, bass);
 
-      // 2. Network Edges
+      // 2. Network Fiber Edges + Animated Directional Flow Chevrons on Owned Links!
       for (const [aId, bId] of this.op.edges) {
         const a = this.op.nodeMap[aId], b = this.op.nodeMap[bId];
         const pa = this.nodeScreenPos(a), pb = this.nodeScreenPos(b);
         const bothOwned = a.owned && b.owned, oneOwned = a.owned || b.owned;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.strokeStyle = bothOwned ? this.accentColor : oneOwned ? "rgba(0,240,255,0.32)" : "rgba(75,98,126,0.26)";
-        ctx.globalAlpha = bothOwned ? 0.72 + bass * 0.2 : 1;
-        ctx.lineWidth = bothOwned ? 2.2 : 1.3;
-        if (!bothOwned && oneOwned) ctx.setLineDash([5, 5]);
-        ctx.stroke();
-        ctx.restore();
+        if (bothOwned) {
+          this.drawGlowLine(ctx, pa.x, pa.y, pb.x, pb.y, this.accentColor, 2.0, 0.78 + bass * 0.16);
+          // Smooth animated fiber pulse dot sliding along owned link
+          const frac = (this.time * 0.55 + (pa.x + pa.y) * 0.002) % 1;
+          const fx = pa.x + (pb.x - pa.x) * frac;
+          const fy = pa.y + (pb.y - pa.y) * frac;
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.strokeStyle = oneOwned ? "rgba(0,240,255,0.34)" : "rgba(75,98,126,0.26)";
+          ctx.lineWidth = oneOwned ? 1.5 : 1.2;
+          if (oneOwned) ctx.setLineDash([5, 5]);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
-      // 3. Active Laser Beams
+      // 3. Active Layered Plasma Laser Beams (outer bloom + dashed color + hot white core)
       for (const n of this.op.nodes) {
         if (!n.task) continue;
         const src = this.getPivotSource(n.id);
         if (!src) continue;
         const p1 = this.nodeScreenPos(src), p2 = this.nodeScreenPos(n);
         const col = n.task.type === "exfil" ? (n.task.mode === "rip" ? BASE_COLORS.crimson : this.accentColor) : n.task.mode === "burst" ? BASE_COLORS.amber : BASE_COLORS.emerald;
+        this.drawGlowLine(ctx, p1.x, p1.y, p2.x, p2.y, col, 2.5, 0.96, [11, 5], -this.time * 62);
         ctx.save();
-        ctx.strokeStyle = col;
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 14 + bass * 8;
-        ctx.lineWidth = 2.6;
-        ctx.setLineDash([10, 6]);
-        ctx.lineDashOffset = -this.time * 58;
+        ctx.strokeStyle = "rgba(255,255,255,0.65)";
+        ctx.lineWidth = 0.9;
+        ctx.setLineDash([6, 10]);
+        ctx.lineDashOffset = -this.time * 88;
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
         ctx.lineTo(p2.x, p2.y);
@@ -2412,10 +3087,9 @@
       if (this.op.dmzFloodTimer > 0) {
         const dmz = this.op.nodes.find((n) => n.entry) || this.op.nodes[0];
         const p = this.nodeScreenPos(dmz);
+        this.drawGlowHalo(ctx, p.x, p.y, 48, BASE_COLORS.crimson, 0.34);
         ctx.save();
         ctx.strokeStyle = BASE_COLORS.crimson;
-        ctx.shadowColor = BASE_COLORS.crimson;
-        ctx.shadowBlur = 16;
         ctx.lineWidth = 2.4;
         ctx.setLineDash([8, 4]);
         ctx.beginPath();
@@ -2424,79 +3098,111 @@
         ctx.restore();
       }
 
-      // 5. Hunter Patrol Sightlines + EMP Blue Lightning Arcs!
+      // 5. Hunter Patrol Sightlines, WARDEN Thermal Target Lock & EMP/NYX Arcs
       for (const h of this.op.hunters) {
         const a = this.nodeScreenPos(this.op.nodeMap[h.fromId]);
         const b = this.nodeScreenPos(this.op.nodeMap[h.toId]);
         const x = a.x + (b.x - a.x) * h.t, y = a.y + (b.y - a.y) * h.t;
+        const frozen = this.op.empTimer > 0 || h.stunTimer > 0;
         ctx.save();
-        ctx.strokeStyle = this.op.empTimer > 0 || h.stunTimer > 0 ? "rgba(0,240,255,0.45)" : h.baitedNodeId ? "rgba(255,176,0,0.48)" : "rgba(255,42,85,0.44)";
+        ctx.strokeStyle = frozen ? "rgba(0,240,255,0.48)" : h.baitedNodeId ? "rgba(255,176,0,0.48)" : "rgba(255,42,85,0.44)";
         ctx.lineWidth = 1.4;
         ctx.setLineDash([3, 5]);
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+
+        // WARDEN live thermal-lock tether + pulsing target brackets on hunted hot node!
+        if (h.role === "WARDEN" && h.wardenTargetId && !frozen && !h.baitedNodeId) {
+          const wt = this.op.nodeMap[h.wardenTargetId];
+          if (wt) {
+            const wp = this.nodeScreenPos(wt);
+            this.drawGlowLine(ctx, x, y, wp.x, wp.y, BASE_COLORS.crimson, 1.4, 0.65, [6, 4], -this.time * 36);
+            const br = 27 + Math.sin(this.time * 9) * 2.5;
+            ctx.setLineDash([]);
+            ctx.strokeStyle = BASE_COLORS.crimson;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(wp.x - br, wp.y - br + 7); ctx.lineTo(wp.x - br, wp.y - br); ctx.lineTo(wp.x - br + 7, wp.y - br);
+            ctx.moveTo(wp.x + br - 7, wp.y - br); ctx.lineTo(wp.x + br, wp.y - br); ctx.lineTo(wp.x + br, wp.y - br + 7);
+            ctx.moveTo(wp.x - br, wp.y + br - 7); ctx.lineTo(wp.x - br, wp.y + br); ctx.lineTo(wp.x - br + 7, wp.y + br);
+            ctx.moveTo(wp.x + br - 7, wp.y + br); ctx.lineTo(wp.x + br, wp.y + br); ctx.lineTo(wp.x + br, wp.y + br - 7);
+            ctx.stroke();
+          }
+        }
+
+        // NYX Phase-Jam Ring around slowed Hunters
+        if (this.op.nyxJamTimer > 0 && !frozen) {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = BASE_COLORS.cyan;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(x, y, 16 + Math.sin(this.time * 10) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
         // Jagged EMP lightning crackle around frozen Hunters
-        if (this.op.empTimer > 0 || h.stunTimer > 0) {
+        if (frozen) {
           ctx.setLineDash([]);
           ctx.strokeStyle = BASE_COLORS.cyan;
-          ctx.shadowColor = BASE_COLORS.cyan;
-          ctx.shadowBlur = 12;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           for (let k = 0; k < 5; k++) {
             const ang = (Math.PI * 2 * k) / 5 + this.time * 9;
             ctx.moveTo(x, y);
-            ctx.lineTo(x + Math.cos(ang) * 18 + (Math.random() - 0.5) * 6, y + Math.sin(ang) * 18 + (Math.random() - 0.5) * 6);
+            ctx.lineTo(x + Math.cos(ang) * 18 + (Math.random() - 0.5) * 5, y + Math.sin(ang) * 18 + (Math.random() - 0.5) * 5);
           }
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // 6. Expanding Hex-Lattice EMP Shockwave
+      // 6. Expanding Hex-Lattice EMP Shockwave (zero shadowBlur dual stroke!)
       if (this.empWave) {
         ctx.save();
-        ctx.strokeStyle = BASE_COLORS.cyan;
-        ctx.globalAlpha = Math.max(0, this.empWave.alpha);
-        ctx.lineWidth = 3;
-        ctx.shadowColor = BASE_COLORS.cyan;
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const a = (Math.PI / 3) * i + this.time;
-          const vx = w / 2 + Math.cos(a) * this.empWave.r;
-          const vy = h / 2 + Math.sin(a) * this.empWave.r;
-          i === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
+        for (const [lw, aMul] of [[9, 0.25], [2.6, 1.0]]) {
+          ctx.strokeStyle = BASE_COLORS.cyan;
+          ctx.globalAlpha = Math.max(0, this.empWave.alpha * aMul);
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i + this.time;
+            const vx = w / 2 + Math.cos(a) * this.empWave.r;
+            const vy = h / 2 + Math.sin(a) * this.empWave.r;
+            i === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.stroke();
         }
-        ctx.closePath();
-        ctx.stroke();
         ctx.restore();
       }
 
-      // 7. Exfil Data Shards rocketing upward into the Bounce Chain!
+      // 7. Comet-Tailed Exfil Data Shards rocketing upward into the Bounce Chain!
       for (const sh of this.shards) {
-        const x = sh.x0 + (sh.x1 - sh.x0) * sh.t;
-        const y = sh.y0 + (sh.y1 - sh.y0) * sh.t - Math.sin(sh.t * Math.PI) * 34;
-        ctx.save();
-        ctx.fillStyle = sh.color;
-        ctx.shadowColor = sh.color;
-        ctx.shadowBlur = 12;
-        ctx.globalAlpha = 1 - sh.t * 0.4;
-        ctx.fillRect(x - 2.5, y - 5, 5, 10);
-        ctx.restore();
+        const ptAt = (u) => ({
+          x: sh.x0 + (sh.x1 - sh.x0) * u,
+          y: sh.y0 + (sh.y1 - sh.y0) * u - Math.sin(u * Math.PI) * 34,
+        });
+        const cur = ptAt(sh.t);
+        const tail = ptAt(Math.max(0, sh.t - 0.11));
+        this.drawGlowLine(ctx, tail.x, tail.y, cur.x, cur.y, sh.color, 2.6, Math.max(0.2, 1 - sh.t * 0.5));
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cur.x, cur.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // 8. Packets & Ripples
+      // 8. Packets & Ripples (cached halo blits, zero shadowBlur!)
       for (const pk of this.packets) {
         if (pk.t < 0) continue;
         const a = this.nodeScreenPos(this.op.nodeMap[pk.fromId]), b = this.nodeScreenPos(this.op.nodeMap[pk.toId]);
         const x = a.x + (b.x - a.x) * pk.t, y = a.y + (b.y - a.y) * pk.t;
-        ctx.save();
-        ctx.fillStyle = pk.color; ctx.shadowColor = pk.color; ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        this.drawGlowHalo(ctx, x, y, 10, pk.color, 0.48);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
       }
       for (const rp of this.ripples) {
         ctx.save();
@@ -2510,16 +3216,20 @@
       for (const n of this.op.nodes) this.drawNode(ctx, n, tutGoal && tutGoal.nodeId === n.id, bass);
       for (const h of this.op.hunters) this.drawHunter(ctx, h);
       for (const p of this.particles) {
-        ctx.save(); ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
-        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); ctx.restore();
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5));
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       }
+      ctx.globalAlpha = 1;
       for (const pp of this.popups) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, pp.life / (pp.maxLife * 0.45)));
         ctx.font = "800 11px 'JetBrains Mono', monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#04070d"; ctx.fillText(pp.text, pp.x + 1, pp.y + 1);
-        ctx.fillStyle = pp.color; ctx.shadowColor = pp.color; ctx.shadowBlur = 8;
+        ctx.fillStyle = "#03060c";
+        ctx.fillText(pp.text, pp.x + 1, pp.y + 1);
+        ctx.fillText(pp.text, pp.x - 1, pp.y + 1);
+        ctx.fillStyle = pp.color;
         ctx.fillText(pp.text, pp.x, pp.y);
         ctx.restore();
       }
@@ -2529,6 +3239,26 @@
           ctx.fillStyle = i % 2 === 0 ? "rgba(255,42,85,0.18)" : "rgba(0,240,255,0.16)";
           ctx.fillRect(0, Math.random() * h, w, 6 + Math.random() * 18);
         }
+        ctx.restore();
+      }
+
+      // 10. Tactical Pause Overlay
+      if (this.op.paused) {
+        ctx.save();
+        ctx.fillStyle = "rgba(4, 8, 16, 0.56)";
+        ctx.fillRect(0, 67, w, h - 67);
+        ctx.strokeStyle = this.accentColor;
+        ctx.lineWidth = 1.6;
+        const bw = Math.min(340, w - 40), bh = 46;
+        const bx = (w - bw) / 2, by = (h + 66 - bh) / 2;
+        ctx.fillStyle = "rgba(6, 12, 24, 0.94)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = this.accentColor;
+        ctx.font = "900 13px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("// TACTICAL PAUSE — PRESS [P] TO RESUME //", w / 2, by + bh / 2);
         ctx.restore();
       }
       ctx.restore();
@@ -2545,58 +3275,53 @@
       const traceFrac = op.traceActive ? 1 - Math.max(0, op.traceLeft / op.traceMax) : 0;
 
       ctx.save();
-      ctx.fillStyle = "rgba(8, 14, 26, 0.80)";
-      ctx.fillRect(0, 0, w, 66);
-      if (window.GHOST_VECTORS && window.GHOST_VECTORS.worldMap) {
-        const mapImg = window.GHOST_VECTORS.getSprite("world_map", window.GHOST_VECTORS.worldMap);
-        if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) ctx.drawImage(mapImg, 0, 2, w, 62);
-      }
-      ctx.strokeStyle = "rgba(0, 240, 255, 0.16)";
-      ctx.beginPath(); ctx.moveTo(0, 66); ctx.lineTo(w, 66); ctx.stroke();
-
       for (let i = 0; i < hops.length - 1; i++) {
         const x1 = pad + i * step, x2 = pad + (i + 1) * step;
-        ctx.strokeStyle = hops[i].burned || hops[i + 1].burned ? "rgba(255,42,85,0.22)" : "rgba(0, 240, 255, 0.36)";
+        ctx.strokeStyle = hops[i].burned || hops[i + 1].burned ? "rgba(255,42,85,0.22)" : "rgba(0, 240, 255, 0.42)";
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.quadraticCurveTo((x1 + x2) / 2, y - 22, x2, y); ctx.stroke();
       }
 
       if (op.traceActive) {
         const totalSegs = hops.length - 1, burnProgress = traceFrac * totalSegs;
-        ctx.strokeStyle = BASE_COLORS.crimson;
-        ctx.shadowColor = BASE_COLORS.crimson;
-        ctx.shadowBlur = 12 + bass * 12;
-        ctx.lineWidth = 3 + bass * 1.4;
         for (let s = 0; s < totalSegs; s++) {
           const segIdx = totalSegs - 1 - s;
           const segFill = Math.max(0, Math.min(1, burnProgress - s));
           if (segFill <= 0) continue;
           const xRight = pad + (segIdx + 1) * step, xLeft = pad + segIdx * step, cx = (xLeft + xRight) / 2, cy = y - 22;
-          ctx.beginPath();
-          for (let k = 0; k <= 16; k++) {
-            const u = (k / 16) * segFill;
-            const px = (1 - u) * (1 - u) * xRight + 2 * (1 - u) * u * cx + u * u * xLeft;
-            const py = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * cy + u * u * y;
-            k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          // Layered trace glow stroke (zero shadowBlur!)
+          for (const [lw, al] of [[7.5 + bass * 3, 0.25], [2.8 + bass * 1.1, 0.98]]) {
+            ctx.strokeStyle = BASE_COLORS.crimson;
+            ctx.globalAlpha = al;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            for (let k = 0; k <= 14; k++) {
+              const u = (k / 14) * segFill;
+              const px = (1 - u) * (1 - u) * xRight + 2 * (1 - u) * u * cx + u * u * xLeft;
+              const py = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * cy + u * u * y;
+              k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+            }
+            ctx.stroke();
           }
-          ctx.stroke();
+          ctx.globalAlpha = 1;
           if (segFill < 1) {
             const u = segFill;
             const sx = (1 - u) * (1 - u) * xRight + 2 * (1 - u) * u * cx + u * u * xLeft;
             const sy = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * cy + u * u * y;
+            this.drawGlowHalo(ctx, sx, sy, 14, BASE_COLORS.crimson, 0.72);
             ctx.fillStyle = "#fff";
-            ctx.beginPath(); ctx.arc(sx, sy, 4 + Math.sin(this.time * 18) * 1.4, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(sx, sy, 3.8 + Math.sin(this.time * 18) * 1.2, 0, Math.PI * 2); ctx.fill();
           }
         }
-        ctx.shadowBlur = 0;
       }
 
       hops.forEach((hp, i) => {
         const x = pad + i * step;
         const col = hp.burned ? "#3b222a" : hp.kind === "home" ? BASE_COLORS.emerald : hp.kind === "target" ? BASE_COLORS.crimson : this.accentColor;
-        ctx.fillStyle = "#0a101d"; ctx.strokeStyle = col; ctx.shadowColor = hp.burned ? "transparent" : col; ctx.shadowBlur = hp.burned ? 0 : 8; ctx.lineWidth = 1.8;
+        if (!hp.burned) this.drawGlowHalo(ctx, x, y, 16, col, 0.36);
+        ctx.fillStyle = "#0a101d"; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.shadowBlur = 0; ctx.fillStyle = hp.burned ? "#7a4452" : BASE_COLORS.text; ctx.font = "700 9.5px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = hp.burned ? "#7a4452" : BASE_COLORS.text; ctx.font = "700 9.5px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
         ctx.fillText(hp.burned ? `${hp.label}[X]` : hp.label, x, y + 18);
       });
       ctx.restore();
@@ -2614,16 +3339,33 @@
       else if (n.owned) stroke = this.accentColor;
       else if (reachable) stroke = "#72a8c8";
 
-      const r = (n.objective ? 21 : 17) + (n.objective ? bass * 2.2 : 0);
+      const mobScale = (this.canvasH < 260) ? 0.78 : (this.canvasW < 520 || this.canvasH < 340) ? 0.88 : 1.0;
+      const r = ((n.objective ? 21 : 17) + (n.objective ? bass * 2.0 : 0)) * mobScale;
       ctx.save();
+
+      // Cached zero-blur soft neon bloom aura under active/key nodes
+      if (n.owned || isCanaryKnown || n.objective || selected) {
+        this.drawGlowHalo(ctx, p.x, p.y, r + 18 + bass * 4, stroke, selected ? 0.38 : n.objective ? 0.32 : 0.24);
+      }
 
       if (isTutorialBeacon) {
         const pulse = r + 13 + Math.sin(this.time * 7) * 4;
-        ctx.strokeStyle = BASE_COLORS.amber; ctx.shadowColor = BASE_COLORS.amber; ctx.shadowBlur = 14; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = BASE_COLORS.amber; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2); ctx.stroke();
+      }
+      // SIEM_HUB owned active dampening shield aura!
+      if (n.type === "SIEM_HUB" && n.owned) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(this.time * 0.9);
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.52)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, r + 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
       }
       if (n.owned && this.op.ghostCloneTimer > 0) {
-        ctx.strokeStyle = "rgba(0,255,157,0.5)"; ctx.lineWidth = 2; ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = "rgba(0,255,157,0.55)"; ctx.lineWidth = 2; ctx.setLineDash([2, 3]);
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 11, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
       if (selected || hovered) {
@@ -2631,29 +3373,42 @@
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 8 + Math.sin(this.time * 5) * 1.4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
       if (n.logHeat >= 10) {
-        ctx.strokeStyle = n.logHeat >= 50 ? BASE_COLORS.crimson : BASE_COLORS.amber; ctx.lineWidth = 2.4;
+        ctx.strokeStyle = n.logHeat >= 50 ? BASE_COLORS.crimson : BASE_COLORS.amber; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * n.logHeat) / 100); ctx.stroke();
       }
       if (n.objective && n.exfilProgress > 0) {
-        ctx.strokeStyle = n.exfilDone ? BASE_COLORS.emerald : this.accentColor; ctx.lineWidth = 3.2; ctx.shadowColor = BASE_COLORS.emerald; ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(p.x, p.y, r + 7, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * n.exfilProgress) / n.exfilSize); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = n.exfilDone ? BASE_COLORS.emerald : this.accentColor; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 7, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * n.exfilProgress) / n.exfilSize); ctx.stroke();
       }
       if (n.task && n.task.type !== "exfil") {
         const frac = Math.min(1, n.task.progress / n.task.duration);
-        ctx.strokeStyle = n.task.mode === "burst" ? BASE_COLORS.amber : BASE_COLORS.emerald; ctx.lineWidth = 3;
+        ctx.strokeStyle = n.task.mode === "burst" ? BASE_COLORS.amber : BASE_COLORS.emerald; ctx.lineWidth = 3.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.stroke();
       }
 
-      ctx.fillStyle = n.owned ? "rgba(0, 42, 62, 0.92)" : "rgba(11, 18, 32, 0.94)";
+      // Precision SEC 1-4 clearance notches around reconned nodes
+      if (n.reconned && !isCanaryKnown) {
+        ctx.strokeStyle = n.owned ? "rgba(0,255,157,0.55)" : "rgba(114,168,200,0.45)";
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < n.sec; k++) {
+          const ang = -Math.PI / 2 + (k - (n.sec - 1) / 2) * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(p.x + Math.cos(ang) * (r + 1.5), p.y + Math.sin(ang) * (r + 1.5));
+          ctx.lineTo(p.x + Math.cos(ang) * (r + 5), p.y + Math.sin(ang) * (r + 5));
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = n.owned ? "rgba(0, 44, 66, 0.94)" : "rgba(10, 17, 30, 0.95)";
       ctx.strokeStyle = stroke; ctx.lineWidth = selected ? 2.6 : 1.9;
-      ctx.shadowColor = n.owned || isCanaryKnown || n.objective ? stroke : "transparent";
-      ctx.shadowBlur = n.owned || n.objective ? 12 + bass * 8 : 0;
 
       ctx.beginPath();
       if (isCanaryKnown) {
         ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y + r * 0.85); ctx.lineTo(p.x - r, p.y + r * 0.85); ctx.closePath();
       } else if (n.type === "GATE" || n.type === "IAM") {
         ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath();
+      } else if (n.type === "SIEM_HUB") {
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       } else if (n.objective) {
         for (let i = 0; i < 8; i++) {
           const a = (Math.PI / 4) * i + Math.PI / 8;
@@ -2667,7 +3422,7 @@
         }
         ctx.closePath();
       }
-      ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.fill(); ctx.stroke();
 
       const V = window.GHOST_VECTORS;
       let drewSvg = false;
@@ -2676,20 +3431,25 @@
         if (iconKey && V.nodes[iconKey]) {
           const sp = V.getSprite(`node_${iconKey}_${stroke}`, V.nodes[iconKey](stroke));
           if (sp && sp.complete && sp.naturalWidth > 0) {
-            const isz = n.objective ? 24 : 20;
+            const isz = (n.objective ? 24 : 20) * mobScale;
             ctx.drawImage(sp, p.x - isz / 2, p.y - isz / 2, isz, isz);
             drewSvg = true;
           }
         }
       }
       if (!drewSvg) {
-        ctx.fillStyle = stroke; ctx.font = "700 9.5px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = stroke; ctx.font = `700 ${mobScale < 1 ? 8 : 9.5}px 'JetBrains Mono', monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(n.reconned ? `S${n.sec}` : "?", p.x, p.y);
       }
 
+      // Crisp pill shadow behind label so dense 12-node maps stay 100% readable
+      const lblFont = mobScale < 1 ? "700 7.6px 'JetBrains Mono', monospace" : "700 9.8px 'JetBrains Mono', monospace";
+      const lblY = p.y + r + (mobScale < 1 ? 10 : 14);
+      ctx.font = lblFont; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "rgba(4, 7, 13, 0.86)";
+      ctx.fillText(n.label, p.x + 1, lblY + 1);
       ctx.fillStyle = selected ? "#ffffff" : BASE_COLORS.text;
-      ctx.font = "600 10px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      ctx.fillText(n.label, p.x, p.y + r + 14);
+      ctx.fillText(n.label, p.x, lblY);
 
       const deployedHere = this.op.agentsDeployed.filter((a) => a.nodeId === n.id);
       deployedHere.forEach((ag, idx) => {
@@ -2711,33 +3471,68 @@
       const a = this.nodeScreenPos(this.op.nodeMap[h.fromId]), b = this.nodeScreenPos(this.op.nodeMap[h.toId]);
       const x = a.x + (b.x - a.x) * h.t, y = a.y + (b.y - a.y) * h.t;
       const frozen = this.op.empTimer > 0 || h.stunTimer > 0;
-      const col = frozen ? BASE_COLORS.cyan : h.baitedNodeId ? BASE_COLORS.amber : h.role === "SENTINEL" ? "#ff7700" : BASE_COLORS.crimson;
+      const col = frozen ? BASE_COLORS.cyan : h.baitedNodeId ? BASE_COLORS.amber : h.role === "SENTINEL" ? "#ff7700" : h.role === "WARDEN" ? "#ff1f6e" : BASE_COLORS.crimson;
+
+      this.drawGlowHalo(ctx, x, y, h.role === "WARDEN" ? 24 : 20, col, 0.42);
 
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(frozen ? 0 : this.time * 3.2);
-      ctx.strokeStyle = col; ctx.fillStyle = frozen ? "rgba(0,240,255,0.25)" : "rgba(255,42,85,0.25)";
-      ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(10, 0); ctx.lineTo(0, 10); ctx.lineTo(-10, 0); ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      ctx.rotate(frozen ? 0 : this.time * (h.role === "WARDEN" ? 2.4 : 3.2));
+      ctx.strokeStyle = col;
+      ctx.fillStyle = frozen ? "rgba(0,240,255,0.25)" : "rgba(255,42,85,0.28)";
+      ctx.lineWidth = 2;
+      if (h.role === "WARDEN") {
+        // Armored twin-diamond cyber-hound silhouette for WARDEN
+        ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(12, 0); ctx.lineTo(0, 12); ctx.lineTo(-12, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = BASE_COLORS.amber;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(0, 6); ctx.lineTo(-6, 0); ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(10, 0); ctx.lineTo(0, 10); ctx.lineTo(-10, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
       ctx.restore();
 
       ctx.save();
-      ctx.fillStyle = col; ctx.font = "700 8.8px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
-      const lbl = frozen ? `${h.id}:STUN` : h.baitedNodeId ? `${h.id}:BAIT` : `${h.role.slice(0, 4)}-${h.id}`;
-      ctx.fillText(lbl, x, y - 14);
+      ctx.fillStyle = col; ctx.font = "800 8.8px 'JetBrains Mono', monospace"; ctx.textAlign = "center";
+      const lbl = frozen ? `${h.id}:STUN` : h.baitedNodeId ? `${h.id}:BAIT` : h.role === "WARDEN" && h.wardenTargetId ? `WARD-${h.id}⌖` : `${h.role.slice(0, 4)}-${h.id}`;
+      ctx.fillText(lbl, x, y - 15);
       ctx.restore();
     }
 
+    // ── Smart Thermal-Aware Game Loop (COOL 60 FPS Default · MAX 120Hz Opt-In)
     loop(ts) {
+      requestAnimationFrame((t) => this.loop(t));
+      if (document.hidden) {
+        this.lastTs = ts;
+        return;
+      }
+
+      // In COOL mode, pace renders cleanly to ~60Hz (eliminates 120Hz mobile SoC heat!)
+      const minFrameMs = this.gpuMode === "cool" ? 15.5 : 0;
+      if (minFrameMs > 0 && ts - this.lastRenderTs < minFrameMs) return;
+      this.lastRenderTs = ts;
+
       const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
       this.lastTs = ts;
-      const fft = this.audio.getAudioMetrics();
-      this.renderFftBars(fft);
+
+      // Throttle FFT spectrum readback & canvas redraw to 20 FPS (0 work when muted!)
+      const needFft = !this.audio.muted && this.audio.ctx && this.audio.ctx.state === "running";
+      let fft = this.audio._fftMetrics || { bass: 0, mid: 0, bars: [] };
+      if (needFft && ts - this.lastFftTs >= 50) {
+        this.lastFftTs = ts;
+        fft = this.audio.getAudioMetrics();
+        this.renderFftBars(fft);
+      } else if (!needFft && ts - this.lastFftTs >= 250) {
+        this.lastFftTs = ts;
+        if (this.fftCtx) this.fftCtx.clearRect(0, 0, 76, 22);
+      }
+
       this.update(dt);
       if (this.view === "op") this.renderCanvas(fft);
-      if (this.iceGame) this.renderIceModal(dt);
-      requestAnimationFrame((t) => this.loop(t));
+      if (this.iceGame && (!this.op || !this.op.paused)) this.renderIceModal(dt);
     }
   }
 

@@ -1,4 +1,4 @@
-// GHOSTWIRE // PROTOCOL v2.0 — Connected Meridian Conspiracy, Tutorial, Consumables, Themes & Endless Generator
+// GHOSTWIRE // PROTOCOL v4.0 — Blackout Syndicate (8-Act Campaign, NYX Crew, WARDEN AI, SIEM Hubs, Relays & Seeded Endless)
 
 window.GHOST_DATA = {
   // Outside Autonomous Teammates — call them in mid-op to distract the SOC or run cover!
@@ -36,6 +36,17 @@ window.GHOST_DATA = {
       desc: "Injects an emergency BGP dark-fiber detour — cools SIEM -28% or stalls Active Trace +8.0s without burning a permanent relay!",
       callLine: "PHANTOM-IX: Announced emergency BGP detour through Frankfurt — trace pushed back without torching your relays!",
     },
+    {
+      id: "nyx",
+      name: "NYX",
+      role: "SIGNAL JAMMER",
+      key: "F4",
+      color: "#00f0ff",
+      cooldown: 34,
+      short: "+65% Breach + Stun Hunter (or Slow All)",
+      desc: "Injects an active ICE override: slams your selected Breach/Recon forward +65% & stuns the closest Hunter 4s (or slows ALL Hunters -55% for 8s when idle).",
+      callLine: "NYX: Injected phase-shift override into their ICE bus — breach accelerated and Hunter telemetry scrambled!",
+    },
   ],
 
   // Payload Crafting Lab — equip 1 signature 0-Day Mod before launching an op!
@@ -67,6 +78,20 @@ window.GHOST_DATA = {
       cost: 680,
       color: "#ffb000",
       desc: "Reflects the first SOC Hunter detection on each op into a 4.5s EMP stun on that Hunter with ZERO SIEM spike!",
+    },
+    {
+      id: "phantom_pivot",
+      name: "PHANTOM PIVOT",
+      cost: 740,
+      color: "#00f0ff",
+      desc: "Rewards clutch skill: every perfect 3/3 ICE-Breaker crack pays +100₡ bounty and dumps global SIEM by -14%!",
+    },
+    {
+      id: "darknet_siphon",
+      name: "DARKNET SIPHON v3",
+      cost: 820,
+      color: "#ff3864",
+      desc: "Deployed SIPHON agents harvest & drip-exfil +45% faster AND suppress log heat buildup during Vault Exfil!",
     },
   ],
 
@@ -103,6 +128,14 @@ window.GHOST_DATA = {
       accent: "#ff3864",
       accentSoft: "rgba(255, 56, 100, 0.26)",
     },
+    {
+      id: "matrix",
+      name: "PHOSPHOR MATRIX",
+      reqText: "Clear OP 08 // OPERATION GHOSTWIRE",
+      reqCheck: (p) => (p.completedOps || []).includes("op08"),
+      accent: "#00ff9d",
+      accentSoft: "rgba(0, 255, 157, 0.28)",
+    },
   ],
 
   consumables: [
@@ -132,6 +165,15 @@ window.GHOST_DATA = {
       color: "#ffb000",
       short: "+45% instant task burst",
       desc: "Slams an active Recon, Breach, or Vault Exfil forward by +45% immediately with zero extra SIEM spike.",
+    },
+    {
+      id: "blackout_scrub",
+      name: "BLACKOUT SCRUB",
+      key: "G",
+      cost: 140,
+      color: "#b84dff",
+      short: "Wipe ALL hot logs grid-wide",
+      desc: "Broadcasts a synchronized log-shredder across every compromised node simultaneously — instant clean slate for Ghost Bonus!",
     },
   ],
 
@@ -202,6 +244,28 @@ window.GHOST_DATA = {
       exfilMod: 0.0,
       rebuyCost: 110,
     },
+    {
+      id: "svalbard",
+      name: "SVALBARD-ICE",
+      region: "NO",
+      perk: "+24% Trace & -15% Noise",
+      desc: "Arctic permafrost bunker node. Exceptional stealth and trace insulation.",
+      traceBonus: 0.24,
+      noiseMod: -0.15,
+      exfilMod: 0.05,
+      rebuyCost: 270,
+    },
+    {
+      id: "kowloon",
+      name: "KOWLOON-DARK",
+      region: "HK",
+      perk: "+45% Exfil Pipe (+8% Noise)",
+      desc: "Overclocked dark-fiber exchange. Blistering exfil speed at a small SIEM cost.",
+      traceBonus: 0.06,
+      noiseMod: 0.08,
+      exfilMod: 0.45,
+      rebuyCost: 250,
+    },
   ],
 
   upgrades: [
@@ -239,6 +303,13 @@ window.GHOST_DATA = {
       maxLevel: 3,
       costs: [360, 720, 1150],
       desc: "Longer Chaff lures, faster Siphon credit harvest, +25% Relay Burn stall.",
+    },
+    {
+      id: "crewUplink",
+      name: "CREW UPLINK RELAY",
+      maxLevel: 3,
+      costs: [440, 880, 1450],
+      desc: "-18% Outside Crew cooldown per level across KRAKEN, ZERO-MINT, PHANTOM-IX & NYX.",
     },
   ],
 
@@ -498,6 +569,159 @@ window.GHOST_DATA = {
         { id: "H2", role: "TRACER", start: "core2", patrol: ["core2", "db1", "j1", "p2", "gate"] },
       ],
     },
+    {
+      id: "op06",
+      code: "OP 06 // SUBSEA PHANTOM",
+      corp: "ATLAS TRANS-OCEANIC",
+      difficulty: "ACT VI — SUBSEA CABLE TAP",
+      reward: 2900,
+      timeLimit: 195,
+      traceBase: 28,
+      hunterCount: 2,
+      hunterSpeed: 0.36,
+      handlerIntro: "VEX: Meridian's board fell, but their silent backers are scrubbing the Trans-Atlantic trunk via Atlas. Breach SIEM-COLLECT on the north branch to blind their telemetry!",
+      midTwist: {
+        triggerPct: 0.5,
+        kind: "emergency_hunter",
+        msg: "VEX: Atlas tripped an optical line splice — backup TRACER drone H3 dropped onto the repeater trunk! Call NYX [F4] or KRAKEN [F1]!",
+      },
+      brief:
+        "Meridian's hidden financiers are routing emergency wipe-commands through Atlas's subsea fiber landing station. Hit SIEM-COLLECT to dump their alarms, unlock the Trunk Key, and pull both optical vaults.",
+      twist: "NEW NODE: SIEM_HUB (breach for instant -35% SIEM purge & -20% future noise!). Dual Objective Cores + mid-op splice ambush.",
+      dossier: {
+        title: "INTERCEPT #06 — ATLAS TRANS-OCEANIC SPLICE LOG",
+        classification: "ACT VI // BLACKOUT SYNDICATE",
+        body: "The wipe commands didn't originate from Meridian executives — they came from a cold-storage command enclave known only as 'BLACKSITE ZERO', funded by three sovereign shadow accounts. Next target: Aegis Blacksite Zero's quantum quorum.",
+      },
+      nodes: [
+        { id: "dmz", label: "SHORE-LANDING", type: "DMZ", x: 0.09, y: 0.50, sec: 2, entry: true },
+        { id: "p1", label: "OPTIC-NORTH", type: "PROXY", x: 0.25, y: 0.22, sec: 2 },
+        { id: "p2", label: "OPTIC-SOUTH", type: "PROXY", x: 0.25, y: 0.78, sec: 2 },
+        { id: "j1", label: "REPEATER-04", type: "JUMP", x: 0.42, y: 0.48, sec: 3, bonusCredits: 320 },
+        { id: "siem", label: "SIEM-COLLECT", type: "SIEM_HUB", x: 0.46, y: 0.16, sec: 3, bonusCredits: 280 },
+        { id: "can1", label: "TAP-DECOY", type: "HONEYPOT", x: 0.48, y: 0.84, sec: 3 },
+        { id: "g1", label: "TRUNK-KEY", type: "GATE", x: 0.64, y: 0.28, sec: 4, unlocks: "core2", bonusCredits: 360 },
+        { id: "db1", label: "ROUTING-DB", type: "DB", x: 0.64, y: 0.72, sec: 3, bonusCredits: 340 },
+        { id: "core1", label: "CABLE-TAP", type: "CORE", x: 0.86, y: 0.28, sec: 4, objective: true, exfilSize: 125 },
+        { id: "core2", label: "CIPHER-VAULT", type: "CORE", x: 0.88, y: 0.72, sec: 4, locked: true, objective: true, exfilSize: 145 },
+      ],
+      edges: [
+        ["dmz", "p1"], ["dmz", "p2"], ["dmz", "j1"],
+        ["p1", "siem"], ["p1", "j1"],
+        ["p2", "can1"], ["p2", "j1"], ["p2", "db1"],
+        ["siem", "g1"], ["j1", "g1"], ["j1", "db1"],
+        ["g1", "core1"], ["g1", "core2"],
+        ["db1", "core2"], ["can1", "db1"],
+      ],
+      hunters: [
+        { id: "H1", role: "SENTINEL", start: "core1", patrol: ["core1", "g1", "siem", "p1", "j1"] },
+        { id: "H2", role: "TRACER", start: "core2", patrol: ["core2", "db1", "j1", "p2"] },
+      ],
+    },
+    {
+      id: "op07",
+      code: "OP 07 // DEAD MAN'S SWITCH",
+      corp: "AEGIS BLACKSITE // ZERO",
+      difficulty: "ACT VII — WARDEN HUNTERS",
+      reward: 3500,
+      timeLimit: 175,
+      traceBase: 27,
+      hunterCount: 2,
+      hunterSpeed: 0.37,
+      handlerIntro: "VEX: Eyes wide — Blacksite Zero runs a WARDEN hunter daemon. It doesn't just patrol; it sniffs out your hottest logs and stalks straight for them! Keep your chain cold!",
+      midTwist: {
+        triggerPct: 0.5,
+        kind: "hunter_boost",
+        msg: "VEX: Quorum tamper alarm tripped — WARDEN & SENTINEL overclocked! Drop BLACKOUT SCRUB [G] or CHAFF right now!",
+      },
+      brief:
+        "Deep beneath an Aegis cold-storage bunker sit two quorum-locked vaults controlling the Blackout Syndicate's dead-man switches. Crack both BIO-KEY and HSM-QUORUM while evading a live WARDEN hunter.",
+      twist: "NEW HUNTER: WARDEN actively hunts your hottest compromised node! Dual Air-Gap Gates + SIEM Collector + 175s clock.",
+      dossier: {
+        title: "INTERCEPT #07 — THE ARCHITECT'S MASTER TOPOLOGY",
+        classification: "ACT VII // BLACKOUT SYNDICATE",
+        body: "Blacksite Zero was never a defense project — it's an automated blackmail mesh linking twelve tier-1 carriers under a single root key held by 'THE ARCHITECT'. Coordinates decrypted. One last jump to shut the whole sovereign mesh down forever.",
+      },
+      nodes: [
+        { id: "dmz", label: "AIRLOCK-DMZ", type: "DMZ", x: 0.08, y: 0.50, sec: 2, entry: true },
+        { id: "p1", label: "WAF-ZERO", type: "PROXY", x: 0.22, y: 0.20, sec: 2 },
+        { id: "p2", label: "IDS-BORDER", type: "PROXY", x: 0.22, y: 0.80, sec: 2 },
+        { id: "j1", label: "BLACKSITE-GW", type: "JUMP", x: 0.38, y: 0.50, sec: 3, bonusCredits: 340 },
+        { id: "can1", label: "AUDIT-MIRROR", type: "HONEYPOT", x: 0.42, y: 0.16, sec: 3 },
+        { id: "siem", label: "SOC-COLLECT", type: "SIEM_HUB", x: 0.42, y: 0.84, sec: 3, bonusCredits: 300 },
+        { id: "g1", label: "BIO-KEY", type: "GATE", x: 0.58, y: 0.24, sec: 4, unlocks: "core1", bonusCredits: 380 },
+        { id: "db1", label: "VAULT-INDEX", type: "DB", x: 0.58, y: 0.52, sec: 3, bonusCredits: 360 },
+        { id: "g2", label: "HSM-QUORUM", type: "GATE", x: 0.60, y: 0.80, sec: 4, unlocks: "core2", bonusCredits: 380 },
+        { id: "core1", label: "QUANTUM-HSM", type: "CORE", x: 0.86, y: 0.28, sec: 4, locked: true, objective: true, exfilSize: 135 },
+        { id: "core2", label: "DEADMAN-KEY", type: "CORE", x: 0.86, y: 0.74, sec: 4, locked: true, objective: true, exfilSize: 145 },
+      ],
+      edges: [
+        ["dmz", "p1"], ["dmz", "p2"], ["dmz", "j1"],
+        ["p1", "can1"], ["p1", "j1"], ["p1", "g1"],
+        ["p2", "siem"], ["p2", "j1"],
+        ["j1", "g1"], ["j1", "db1"], ["j1", "g2"],
+        ["siem", "g2"], ["can1", "g1"],
+        ["g1", "core1"], ["db1", "core1"], ["db1", "core2"], ["g2", "core2"],
+      ],
+      hunters: [
+        { id: "H1", role: "WARDEN", start: "db1", patrol: ["db1", "g1", "j1", "g2", "core1"] },
+        { id: "H2", role: "SENTINEL", start: "core2", patrol: ["core2", "g2", "siem", "p2", "j1"] },
+      ],
+    },
+    {
+      id: "op08",
+      code: "OP 08 // OPERATION GHOSTWIRE",
+      corp: "THE ARCHITECT // SOVEREIGN MESH",
+      difficulty: "ACT VIII — GRAND FINALE",
+      reward: 4500,
+      timeLimit: 215,
+      traceBase: 26,
+      hunterCount: 3,
+      hunterSpeed: 0.37,
+      handlerIntro: "VEX: Full crew on deck — KRAKEN, ZERO-MINT, PHANTOM-IX, NYX all standing by. Three root vaults, three specialist Hunters. Pull the Sovereign Mesh into the daylight and end this.",
+      midTwist: {
+        triggerPct: 0.5,
+        kind: "architect_surge",
+        msg: "VEX: THE ARCHITECT JUST LAUNCHED COUNTER-TRACE (+26 SIEM & Hunter Overclock)! Pop PHANTOM-IX [F3], NYX [F4], or EMP SPIKE!",
+      },
+      brief:
+        "The final fortress. Twelve hardened nodes guarding all three roots of the Sovereign Mesh — KILL-SWITCH, NEURAL-KEYS, and BLACK-LEDGER — patrolled by a full SENTINEL, TRACER, and WARDEN kill team.",
+      twist: "TRIPLE CORE EXFIL · 3 Specialist Hunters (SENTINEL + TRACER + WARDEN) · Clear to unlock the PHOSPHOR MATRIX OLED Theme!",
+      dossier: {
+        title: "INTERCEPT #08 — OPERATION GHOSTWIRE // SIGNAL TERMINATED",
+        classification: "EYES ONLY // GHOSTWIRE ARCHIVE",
+        body: "At 00:00 UTC, every carrier root key in The Architect's mesh revoked simultaneously across 64 autonomous systems. No press release, no indictment — just dead dark-fiber and a clean sky. Your bounce chain dissolved into static. Wherever the next shadow network rises, the deck is ready. — VEX & CREW",
+      },
+      nodes: [
+        { id: "dmz", label: "MESH-EDGE", type: "DMZ", x: 0.08, y: 0.50, sec: 2, entry: true },
+        { id: "p1", label: "PROXY-CROWN", type: "PROXY", x: 0.22, y: 0.22, sec: 3 },
+        { id: "p2", label: "PROXY-SHADE", type: "PROXY", x: 0.22, y: 0.78, sec: 3 },
+        { id: "j1", label: "SOVEREIGN-HUB", type: "JUMP", x: 0.36, y: 0.50, sec: 3, bonusCredits: 400 },
+        { id: "siem", label: "OMNI-SIEM", type: "SIEM_HUB", x: 0.40, y: 0.16, sec: 4, bonusCredits: 360 },
+        { id: "can1", label: "GHOST-DECOY", type: "HONEYPOT", x: 0.40, y: 0.84, sec: 3 },
+        { id: "db1", label: "SHADOW-INDEX", type: "DB", x: 0.55, y: 0.32, sec: 4, bonusCredits: 420 },
+        { id: "can2", label: "ARCH-BAIT", type: "HONEYPOT", x: 0.55, y: 0.70, sec: 3 },
+        { id: "g1", label: "MASTER-HSM", type: "GATE", x: 0.68, y: 0.50, sec: 4, unlocks: "core2", bonusCredits: 480 },
+        { id: "core1", label: "KILL-SWITCH", type: "CORE", x: 0.86, y: 0.18, sec: 4, objective: true, exfilSize: 115 },
+        { id: "core2", label: "NEURAL-KEYS", type: "CORE", x: 0.90, y: 0.50, sec: 4, locked: true, objective: true, exfilSize: 135 },
+        { id: "core3", label: "BLACK-LEDGER", type: "CORE", x: 0.86, y: 0.82, sec: 4, objective: true, exfilSize: 120 },
+      ],
+      edges: [
+        ["dmz", "p1"], ["dmz", "p2"], ["dmz", "j1"],
+        ["p1", "siem"], ["p1", "j1"], ["p1", "db1"],
+        ["p2", "can1"], ["p2", "j1"], ["p2", "can2"],
+        ["siem", "db1"], ["siem", "core1"],
+        ["j1", "db1"], ["j1", "g1"], ["j1", "can2"],
+        ["db1", "core1"], ["db1", "g1"],
+        ["g1", "core1"], ["g1", "core2"], ["g1", "core3"],
+        ["can1", "can2"], ["can2", "core3"],
+      ],
+      hunters: [
+        { id: "H1", role: "SENTINEL", start: "core1", patrol: ["core1", "db1", "siem", "p1", "j1"] },
+        { id: "H2", role: "TRACER", start: "core3", patrol: ["core3", "g1", "j1", "p2"] },
+        { id: "H3", role: "WARDEN", start: "g1", patrol: ["g1", "core2", "db1", "j1"] },
+      ],
+    },
   ],
 
   generateEndless(tier = 1, seedStr = null, customOpId = null) {
@@ -544,7 +768,7 @@ window.GHOST_DATA = {
         unlocks: hasGate ? "core1" : undefined,
         bonusCredits: 220 + tier * 50,
       },
-      { id: "m2", label: "CACHE-DB", type: "DB", x: 0.64, y: 0.72 + rng() * 0.06, sec: secBase, bonusCredits: 180 + tier * 45 },
+      { id: "m2", label: tier >= 3 ? "SIEM-COLLECT" : "CACHE-DB", type: tier >= 3 ? "SIEM_HUB" : "DB", x: 0.64, y: 0.72 + rng() * 0.06, sec: secBase, bonusCredits: 180 + tier * 45 },
       {
         id: "core1",
         label: "PRIMARY-VAULT",
@@ -579,7 +803,7 @@ window.GHOST_DATA = {
       edges.push(["m2", "core2"], ["m1", "core2"]);
     }
 
-    const hunters = [{ id: "H1", role: tier >= 2 ? "SENTINEL" : "WATCHER", start: "core1", patrol: ["core1", "m1", "j1", "p1"] }];
+    const hunters = [{ id: "H1", role: tier >= 3 ? "WARDEN" : tier >= 2 ? "SENTINEL" : "WATCHER", start: "core1", patrol: ["core1", "m1", "j1", "p1"] }];
     if (tier >= 2) {
       hunters.push({ id: "H2", role: "TRACER", start: "m2", patrol: [dualCore ? "core2" : "core1", "m2", "j1", "p2"] });
     }

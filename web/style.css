@@ -1,4 +1,4 @@
-/* GHOSTWIRE // PROTOCOL v2.0 — OLED Cyberpunk Espionage UI (Desktop + S24 Ultra Mobile-First) */
+/* GHOSTWIRE // PROTOCOL v4.0 — OLED Cyberpunk Espionage UI (Zero-Cook GPU Compositor + S24 Ultra Mobile-First) */
 :root {
   --bg: #05080f;
   --panel: #0a101c;
@@ -179,8 +179,8 @@ button { touch-action: manipulation; }
   box-shadow: 0 0 42px rgba(0, 240, 255, 0.8);
 }
 @keyframes ctaPulse {
-  0%, 100% { box-shadow: 0 0 24px rgba(0, 240, 255, 0.45); }
-  50% { box-shadow: 0 0 38px rgba(0, 240, 255, 0.82); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.84; }
 }
 .btn-splash-drill {
   background: rgba(8, 15, 28, 0.82);
@@ -215,12 +215,13 @@ button { touch-action: manipulation; }
   z-index: 999;
   background: repeating-linear-gradient(
     0deg,
-    rgba(0, 0, 0, 0.14) 0px,
-    rgba(0, 0, 0, 0.14) 1px,
+    rgba(0, 0, 0, 0.13) 0px,
+    rgba(0, 0, 0, 0.13) 1px,
     transparent 1px,
     transparent 3px
   );
-  opacity: 0.42;
+  opacity: 0.36;
+  contain: strict;
 }
 body.crt-off .crt-overlay { display: none; }
 
@@ -232,12 +233,11 @@ body.crt-off .crt-overlay { display: none; }
   justify-content: space-between;
   gap: 8px;
   padding: 8px 14px;
-  background: rgba(7, 12, 22, 0.96);
+  background: rgba(6, 11, 20, 0.97);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 60;
-  backdrop-filter: blur(8px);
 }
 
 .brand { display: flex; align-items: center; gap: 9px; }
@@ -402,18 +402,31 @@ body.crt-off .crt-overlay { display: none; }
   gap: 8px;
   padding: 9px 12px;
   border-radius: 6px;
-  background: rgba(5, 18, 16, 0.94);
+  background: rgba(5, 18, 16, 0.96);
   border: 1.5px solid var(--emerald);
-  box-shadow: 0 0 26px rgba(0, 255, 157, 0.38);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0, 255, 157, 0.28);
 }
 .extract-cta-bar.hot {
-  background: rgba(24, 16, 5, 0.93);
+  background: rgba(24, 16, 5, 0.96);
   border-color: var(--amber);
-  box-shadow: 0 0 22px rgba(255, 176, 0, 0.32);
+  box-shadow: 0 4px 18px rgba(255, 176, 0, 0.26);
 }
+.extract-cta-left { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 180px; }
 .extract-cta-msg { font-size: 11.5px; font-weight: 800; color: #d8ffec; }
 .extract-cta-bar.hot .extract-cta-msg { color: #ffe39f; }
+.extract-hot-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.hot-chip {
+  background: rgba(255, 176, 0, 0.16);
+  border: 1px solid rgba(255, 176, 0, 0.72);
+  color: #ffe39f;
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hot-chip:hover { background: rgba(255, 176, 0, 0.32); }
 .btn-map-extract {
   background: var(--emerald);
   color: #02140d;
@@ -428,11 +441,11 @@ body.crt-off .crt-overlay { display: none; }
   animation: ctaPulse 1.6s ease-in-out infinite;
 }
 
-/* Outside Crew Support Bar */
+/* Outside Crew Support Bar (4 Crew Slots) */
 .support-strips { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .crew-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
 }
@@ -465,8 +478,7 @@ body.crt-off .crt-overlay { display: none; }
   position: fixed;
   inset: 0;
   z-index: 160;
-  background: rgba(3, 6, 12, 0.78);
-  backdrop-filter: blur(5px);
+  background: rgba(3, 6, 12, 0.86);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -480,7 +492,7 @@ body.crt-off .crt-overlay { display: none; }
   border-radius: 8px;
   padding: 14px 16px;
   text-align: center;
-  box-shadow: 0 0 38px rgba(0, 240, 255, 0.28);
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.25);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -489,7 +501,7 @@ body.crt-off .crt-overlay { display: none; }
 .ice-head { width: 100%; display: flex; justify-content: space-between; font-weight: 900; font-size: 12.5px; color: var(--cyan); }
 .ice-hits { color: var(--emerald); }
 .ice-sub { font-size: 10.5px; color: var(--muted); line-height: 1.38; }
-#ice-canvas { background: #04070d; border-radius: 50%; border: 1px solid var(--border-soft); }
+#ice-canvas { background: #04070d; border-radius: 50%; border: 1px solid var(--border-soft); cursor: pointer; touch-action: manipulation; }
 .ice-btns { width: 100%; display: flex; gap: 8px; }
 .btn-ice-strike {
   flex: 1;
@@ -537,6 +549,8 @@ body.crt-off .crt-overlay { display: none; }
 }
 .ctrl-btn:hover { background: rgba(0, 240, 255, 0.12); box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); }
 .ctrl-btn.muted { color: var(--muted); border-color: var(--border-soft); }
+.ctrl-btn.mobile-menu-close { display: none; border-color: var(--crimson); color: var(--crimson); }
+.topbar.mobile-menu-open .mobile-menu-close { display: inline-flex; }
 
 /* ── Tabbed Command Hub ───────────────────────────────────────────────────── */
 .hub-shell {
@@ -940,9 +954,10 @@ body.crt-off .crt-overlay { display: none; }
   animation: flashDanger 0.7s infinite;
 }
 .pill.ready { border-color: var(--emerald); color: var(--emerald); background: rgba(0, 255, 157, 0.12); }
+.pill.warn { border-color: var(--amber); color: var(--amber); background: rgba(255, 176, 0, 0.13); }
 @keyframes flashDanger {
-  0%, 100% { box-shadow: 0 0 12px rgba(255, 42, 85, 0.45); }
-  50% { box-shadow: 0 0 2px rgba(255, 42, 85, 0.1); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
 }
 
 .op-emerg { display: flex; gap: 6px; }
@@ -955,7 +970,23 @@ body.crt-off .crt-overlay { display: none; }
   cursor: pointer;
   border: 1px solid;
 }
+.emerg-btn.cyan { background: rgba(0, 240, 255, 0.12); color: var(--cyan); border-color: var(--cyan); }
+.emerg-btn.paused { background: var(--cyan); color: #02121a; border-color: var(--cyan); }
 .emerg-btn.amber { background: rgba(255, 176, 0, 0.14); color: var(--amber); border-color: var(--amber); }
+.emerg-btn.gear-btn { display: none; background: rgba(114, 168, 200, 0.14); color: var(--text); border-color: var(--border); padding: 4px 8px; }
+.support-card { display: none; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 6px; padding: 7px 8px; gap: 6px; }
+.support-pane-head { font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--cyan); }
+.land-deck-triggers { display: none; }
+.deck-close-btn { display: none; }
+.tab-mini-badge {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(0, 255, 157, 0.18);
+  color: var(--emerald);
+  font-size: 9px;
+}
 .emerg-btn.crimson { background: rgba(255, 42, 85, 0.16); color: var(--crimson); border-color: var(--crimson); }
 .emerg-btn.extract-ready {
   background: var(--emerald);
@@ -1042,12 +1073,22 @@ body.crt-off .crt-overlay { display: none; }
 .dot.crimson { background: var(--crimson); }
 .dot.violet { background: var(--violet); }
 
-/* Consumable Strip */
+/* Consumable Strip (4 Consumables) */
 .consumable-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
   min-width: 0;
+}
+.contract-best {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--emerald);
+  background: rgba(0, 255, 157, 0.1);
+  border: 1px solid rgba(0, 255, 157, 0.35);
+  padding: 2px 6px;
+  border-radius: 3px;
+  margin-left: 6px;
 }
 .cons-btn {
   display: flex;
@@ -1211,32 +1252,86 @@ body.crt-off .crt-overlay { display: none; }
 .debrief-lines li { font-size: 12px; }
 .debrief-btn { width: 100%; padding: 11px; font-size: 13px; }
 
-/* ── Responsive S24 Ultra Mobile Ergonomics ───────────────────────────────── */
+/* ── Responsive S24 Ultra Mobile Ergonomics (Desktop > 1060px 100% Untouched!) ── */
 @media (max-width: 1060px) {
   .hub-tabs { grid-template-columns: repeat(2, 1fr); }
   .route-summary, .dossier-stats { grid-template-columns: repeat(2, 1fr); }
   .contract-list { grid-template-columns: 1fr; }
 
-  .op-shell { height: auto; min-height: calc(100vh - 48px); }
-  .op-body { grid-template-columns: minmax(0, 1fr); }
-  .canvas-wrap { height: 42vh; min-height: 280px; max-height: 390px; }
+  /* Hide giant hub topbar during live mobile ops — opens on demand via ⚙! */
+  body.in-op { height: 100dvh; overflow: hidden; }
+  body.in-op .topbar { display: none; }
+  body.in-op .topbar.mobile-menu-open {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 150;
+    background: rgba(6, 11, 20, 0.98);
+    border-bottom: 1.5px solid var(--cyan);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+  }
+  body.in-op .emerg-btn.gear-btn { display: inline-flex; align-items: center; justify-content: center; }
 
-  /* Thumb-first mobile deck tabs so you never scroll mid-trace! */
+  .op-shell {
+    height: 100dvh;
+    min-height: 0;
+    padding: 5px 7px 7px;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .op-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 6px;
+  }
+  .map-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 4px;
+  }
+  .canvas-wrap {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 220px;
+    max-height: none;
+  }
+
+  /* Hide map-col support strip in portrait (docked cleanly inside CREW / GEAR tab!) */
+  .support-strips:empty,
+  .support-strips.docked-in-tab { display: none; }
+
+  /* Fixed zero-scroll thumb dock at bottom of portrait viewport */
+  .deck-side {
+    flex: 0 0 auto;
+    gap: 5px;
+    max-height: 35dvh;
+    overflow-y: auto;
+  }
+
+  /* 4-Tab Thumb-First Mobile Deck */
   .mobile-deck-tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    flex-shrink: 0;
   }
   .deck-tab {
     background: var(--panel2);
     border: 1px solid var(--border-soft);
     color: var(--muted);
-    padding: 8px 6px;
+    padding: 7px 4px;
     border-radius: 4px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
     cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .deck-tab.active {
     border-color: var(--cyan);
@@ -1247,11 +1342,266 @@ body.crt-off .crt-overlay { display: none; }
   .deck-pane.active-dpane { display: flex !important; flex-direction: column; }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .topbar { padding: 6px 8px; gap: 5px; }
+  .brand-title { font-size: 12px; }
   .brand-sub { display: none; }
-  .cons-btn { font-size: 9.5px; padding: 6px 5px; min-width: 0; overflow: hidden; }
-  .crew-btn { padding: 5px 5px; gap: 5px; }
+  .stat-pill { padding: 2px 6px; gap: 4px; }
+  .stat-pill .v { font-size: 11px; }
+  .ctrl-btn { padding: 4px 7px; font-size: 9.5px; }
+
+  /* Ultra-crisp 2-row Op Telemetry Strip (~62px total!) */
+  .op-bar { padding: 4px 7px; gap: 4px 6px; }
+  .op-id { flex: 1 1 auto; min-width: 0; }
+  .op-code { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op-corp { display: none; }
+  .siem-box { min-width: 105px; flex: 0 1 135px; }
+  .siem-head { font-size: 9px; margin-bottom: 2px; }
+  .siem-track { height: 5px; }
+  .op-pills { gap: 4px; flex: 1 1 auto; }
+  .pill { padding: 2px 5px; font-size: 9px; }
+  .op-emerg { gap: 4px; }
+  .emerg-btn { padding: 3px 6px; font-size: 9px; }
+
+  /* Compact 1-2 line VEX Comms Strip (tap to expand if needed) */
+  .comms-banner { padding: 3px 7px; gap: 6px; font-size: 9.8px; line-height: 1.25; cursor: pointer; }
+  .comms-avatar { width: 22px; height: 22px; }
+  .comms-tag { font-size: 8.5px; padding: 1px 5px; }
+  .comms-body { gap: 4px 6px; }
+  .comms-banner:not(.expanded) #comms-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Give the canvas every vertical pixel by hiding legend on small portrait phones */
+  .canvas-legend { display: none; }
+
+  /* Clean 2x2 Crew & Consumables inside the CREW / GEAR tab */
+  .crew-bar, .consumable-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .cons-btn { font-size: 9.5px; padding: 6px 6px; min-width: 0; overflow: hidden; }
+  .crew-btn { padding: 5px 6px; gap: 5px; }
   .crew-ico { width: 18px; height: 18px; }
   .crew-txt b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .crew-txt small { font-size: 8.5px; }
+  .crew-txt small { font-size: 8.2px; }
+
+  .inspector-card, .swarm-card, .term-card, .support-card { padding: 6px 8px; }
+  .insp-name { font-size: 12px; }
+  .insp-meta { margin: 2px 0 6px; font-size: 9.5px; }
+  .action-grid { gap: 5px; }
+  .act-btn { padding: 5px 7px; gap: 1px; }
+  .act-btn .act-key { font-size: 8.5px; }
+  .act-btn .act-main { font-size: 10.5px; }
+  .act-btn .act-sub { font-size: 8.8px; }
+  .debrief-btns { flex-wrap: wrap; }
+}
+
+/* S24 Ultra / Mobile Forced-Landscape Console Layout (Fullscreen Map + Smart Pop-Up Overlay!) */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* Splash Screen Landscape Fit (Zero Clipping!) */
+  .splash-screen { padding: 8px 18px; }
+  .splash-content { gap: 6px; max-width: 720px; }
+  .splash-kicker { padding: 3px 10px; font-size: 9.5px; }
+  .splash-title { font-size: clamp(22px, 4.4vw, 34px); line-height: 1.05; }
+  .splash-sub { font-size: 10px; letter-spacing: 0.12em; }
+  .splash-boot { padding: 6px 10px; font-size: 9.5px; line-height: 1.4; max-width: 600px; }
+  .splash-actions { margin-top: 2px; gap: 10px; }
+  .btn-jack-in { padding: 8px 24px; font-size: 12.5px; }
+  .btn-splash-drill { padding: 8px 16px; font-size: 11px; }
+  .splash-foot { font-size: 9px; margin-top: 0; }
+
+  /* Command Hub Landscape Polish */
+  .hub-shell { padding: 6px max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left)); gap: 7px; }
+  .hub-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .hub-tab { padding: 6px 4px; font-size: 9.5px; }
+
+  /* ICE-Breaker Modal Landscape Fit */
+  .ice-card { max-width: 440px; padding: 10px 14px; gap: 6px; }
+  .ice-sub { font-size: 9.5px; }
+  #ice-canvas { width: 168px; height: 168px; }
+  .btn-ice-strike { padding: 8px 10px; font-size: 11.5px; }
+
+  /* Debrief Landscape Fit */
+  .debrief-wrap { min-height: 100dvh; padding: 8px 16px; }
+  .debrief-card { padding: 14px 18px; }
+  .debrief-total { font-size: 24px; margin: 6px 0; }
+  .debrief-lines { padding: 6px 0; margin-bottom: 10px; gap: 4px; }
+  .debrief-lines li { font-size: 11px; }
+
+  /* Topbar (visible on Hub, floating drawer behind ⚙ during live op) */
+  .topbar {
+    padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .brand-title { font-size: 12px; }
+  .brand-sub { display: none; }
+  .top-stats { gap: 4px; }
+  .stat-pill { padding: 2px 6px; gap: 4px; }
+  .stat-pill .k { display: none; }
+  .stat-pill .v { font-size: 10.5px; }
+  .fft-canvas { width: 50px; height: 18px; }
+  .ctrl-btn { padding: 3px 6px; font-size: 9.5px; }
+
+  /* Live Op: Fullscreen Edge-to-Edge Widescreen Canvas! */
+  .op-shell {
+    height: 100dvh;
+    min-height: 0;
+    padding: 3px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+    gap: 3px;
+    overflow: hidden;
+  }
+  /* Razor-thin single-row Op Telemetry Strip (~30px tall!) */
+  .op-bar { padding: 2px 7px; gap: 6px; flex-wrap: nowrap; align-items: center; }
+  .op-id { flex: 0 1 auto; min-width: 0; max-width: 175px; }
+  .op-code { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op-corp { display: none; }
+  .siem-box { min-width: 78px; flex: 0 1 112px; }
+  .siem-head { font-size: 8.5px; margin-bottom: 2px; }
+  .siem-track { height: 5px; }
+  .op-pills { gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
+  .pill { padding: 2px 5px; font-size: 9px; white-space: nowrap; }
+  .op-emerg { gap: 4px; flex-shrink: 0; }
+  .emerg-btn { padding: 3px 7px; font-size: 9px; white-space: nowrap; }
+
+  /* Floating Auto-Fade VEX / Crew Comms Toast (steals 0 permanent pixels from map!) */
+  .comms-banner {
+    position: fixed;
+    top: 38px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(680px, 76vw);
+    z-index: 48;
+    padding: 3px 9px;
+    gap: 6px;
+    font-size: 9.8px;
+    background: rgba(6, 13, 25, 0.94);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    cursor: pointer;
+  }
+  .comms-banner.toast-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -8px);
+  }
+  .comms-avatar { width: 20px; height: 20px; }
+  .comms-tag { font-size: 8.5px; padding: 1px 5px; }
+  .comms-body { flex-wrap: nowrap; overflow: hidden; }
+  #comms-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Full 100%-Width Widescreen Canvas Container */
+  .op-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 3px;
+  }
+  .map-col { flex: 1 1 auto; min-height: 0; gap: 3px; }
+  .canvas-wrap { height: auto; min-height: 0; max-height: none; flex: 1 1 auto; }
+  .canvas-legend { display: none; }
+  .extract-cta-bar { bottom: 8px; padding: 5px 10px; }
+  .extract-cta-msg { font-size: 10px; }
+  .btn-map-extract { padding: 5px 12px; font-size: 10.5px; }
+
+  /* Single Ultra-Slim 30px Bottom Command Bar (4 Crew + 4 Consumables + Overlay Triggers!) */
+  .support-strips {
+    display: flex !important;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .crew-bar { flex: 1.55; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .consumable-bar { flex: 1.05; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .crew-btn { padding: 3px 4px; gap: 3px; justify-content: center; }
+  .crew-ico { width: 14px; height: 14px; }
+  .crew-txt b { font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crew-txt small { display: none; }
+  .cons-btn { padding: 3px 4px; font-size: 8.3px; justify-content: center; gap: 3px; white-space: nowrap; }
+
+  .land-deck-triggers {
+    display: flex;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .land-trig-btn {
+    background: rgba(0, 240, 255, 0.14);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-family: var(--mono);
+    font-size: 8.8px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .land-trig-btn.violet {
+    background: rgba(184, 77, 255, 0.16);
+    border-color: var(--violet);
+    color: var(--violet);
+  }
+  .land-trig-btn.active {
+    background: var(--cyan);
+    color: #031018;
+  }
+
+  /* Smart Floating Pop-Up Tactical Overlay Deck (auto-docks Left or Right so it NEVER covers your tapped node!) */
+  .deck-side {
+    display: none;
+    position: absolute;
+    top: 48px;
+    bottom: auto;
+    right: 6px;
+    width: 244px;
+    max-height: calc(100% - 84px);
+    z-index: 42;
+    background: rgba(6, 12, 23, 0.95);
+    border: 1.5px solid var(--cyan);
+    border-radius: 7px;
+    padding: 5px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.78);
+    overflow-y: auto;
+    gap: 4px;
+  }
+  .deck-side.overlay-open { display: flex; flex-direction: column; }
+  .deck-side.dock-left { left: 6px; right: auto; }
+  .deck-side.dock-right { right: 6px; left: auto; }
+
+  .mobile-deck-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.72fr 28px;
+    gap: 4px;
+  }
+  .deck-tab.support-tab { display: none; }
+  .deck-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-color: rgba(255, 42, 85, 0.65);
+    color: var(--crimson);
+    padding: 3px 0;
+  }
+  .deck-tab { padding: 4px 3px; font-size: 9px; }
+  .inspector-card, .swarm-card, .term-card {
+    padding: 5px 6px;
+    background: rgba(10, 17, 30, 0.92);
+    border: 1px solid var(--border-soft);
+  }
+  .insp-name { font-size: 11px; }
+  .insp-badge { font-size: 8.5px; padding: 1px 5px; }
+  .insp-meta { font-size: 8.8px; margin: 2px 0 5px; }
+  .action-grid, .swarm-grid { gap: 4px; }
+  .act-btn { padding: 4px 5px; gap: 1px; }
+  .act-btn .act-key { font-size: 8px; }
+  .act-btn .act-main { font-size: 9.5px; }
+  .act-btn .act-sub { font-size: 8px; }
+  .swarm-btn { padding: 4px 5px; font-size: 9.5px; }
+  .swarm-btn small { font-size: 8px; }
+  .term-card { min-height: 155px; }
+  .term-log { font-size: 9.5px; min-height: 95px; }
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * GHOSTWIRE // PROTOCOL v3.0 — Hardened Daily Seed & Global Leaderboard API
+ * GHOSTWIRE // PROTOCOL v4.0 — Hardened Daily Seed & Global Leaderboard API
  *
  * Security controls:
  *  - SQLite database & HMAC secret stored strictly OUTSIDE public_html
@@ -127,7 +127,7 @@ function dailySeedInfo(): array {
 }
 
 function validOpId(string $opId): bool {
-    return (bool)preg_match('/^(op0[1-5]|daily_\d{8}|seed_[A-F0-9]{8}|endless_t\d{1,2})$/', $opId);
+    return (bool)preg_match('/^(op0[1-8]|daily_\d{8}|seed_[A-F0-9]{8}|endless_t\d{1,2})$/', $opId);
 }
 
 $action = $_GET['action'] ?? '';

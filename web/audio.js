@@ -1,6 +1,6 @@
-// GHOSTWIRE // PROTOCOL v2.1 — Adaptive 3-Track YuE2 OST Crossfader + Procedural WebAudio SFX + Android Haptics Bridge
+// GHOSTWIRE // PROTOCOL v4.0 — Adaptive 3-Track YuE2 OST Crossfader + Procedural WebAudio SFX + Android Haptics Bridge
 // Seamlessly crossfades between 3 custom YuE2 cyberpunk soundtracks (Hub Noir -> Stealth Infil -> Active Trace)
-// while keeping tactile procedural WebAudio SFX crisp on top (and optional pure-synth fallback!).
+// with zero-alloc FFT telemetry and clean mobile/Android visibilitychange suspend/resume.
 
 window.GhostHaptics = {
   pulse(pattern = "tap") {
@@ -60,6 +60,23 @@ class GhostAudio {
     this.ostReady = false;
     this.analyser = null;
     this.fftData = null;
+    this._fftBars = new Float32Array(16);
+    this._fftMetrics = { bass: 0, mid: 0, bars: this._fftBars };
+    this._bgSuspended = false;
+
+    // Clean Android APK & mobile browser background audio suspend/resume
+    document.addEventListener("visibilitychange", () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === "running") {
+          this._bgSuspended = true;
+          this.ctx.suspend().catch(() => {});
+        }
+      } else if (this._bgSuspended) {
+        this._bgSuspended = false;
+        if (!this.muted) this.ctx.resume().catch(() => {});
+      }
+    });
   }
 
   init() {
@@ -89,17 +106,19 @@ class GhostAudio {
   }
 
   getAudioMetrics() {
-    if (!this.analyser || !this.fftData || this.muted || !this.ctx || this.ctx.state !== "running") {
-      return { bass: 0, mid: 0, bars: new Array(16).fill(0) };
+    if (!this.analyser || !this.fftData || this.muted || document.hidden || !this.ctx || this.ctx.state !== "running") {
+      this._fftMetrics.bass = 0;
+      this._fftMetrics.mid = 0;
+      for (let i = 0; i < 16; i++) this._fftBars[i] = 0;
+      return this._fftMetrics;
     }
     this.analyser.getByteFrequencyData(this.fftData);
-    const bass = (this.fftData[0] + this.fftData[1] + this.fftData[2] + this.fftData[3]) / (4 * 255);
-    const mid = (this.fftData[5] + this.fftData[6] + this.fftData[7] + this.fftData[8]) / (4 * 255);
-    const bars = [];
+    this._fftMetrics.bass = (this.fftData[0] + this.fftData[1] + this.fftData[2] + this.fftData[3]) / (4 * 255);
+    this._fftMetrics.mid = (this.fftData[5] + this.fftData[6] + this.fftData[7] + this.fftData[8]) / (4 * 255);
     for (let i = 0; i < 16; i++) {
-      bars.push((this.fftData[i] || 0) / 255);
+      this._fftBars[i] = (this.fftData[i] || 0) / 255;
     }
-    return { bass, mid, bars };
+    return this._fftMetrics;
   }
 
   _initOstDeck() {
@@ -486,6 +505,36 @@ class GhostAudio {
     [659.25, 880, 1318.5].forEach((f, i) => {
       setTimeout(() => this._playTone(f, "sine", 0.25, 0.1, 4000), i * 85);
     });
+  }
+
+  blackoutScrub() {
+    this.init();
+    window.GhostHaptics.pulse("swarm");
+    [480, 720, 960, 1440].forEach((f, i) => {
+      setTimeout(() => this._playTone(f, "sine", 0.18, 0.085, 3600, f * 1.15), i * 38);
+    });
+  }
+
+  siemDump() {
+    this.init();
+    window.GhostHaptics.pulse("breach");
+    this._playKick(0.2);
+    [880, 659.25, 523.25, 1046.5].forEach((f, i) => {
+      setTimeout(() => this._playTone(f, "triangle", 0.18, 0.1, 3400), i * 48);
+    });
+  }
+
+  nyxJam() {
+    this.init();
+    window.GhostHaptics.pulse("emp");
+    this._playTone(1320, "sawtooth", 0.16, 0.1, 2800, 320);
+    setTimeout(() => this._playTone(660, "triangle", 0.2, 0.1, 3400, 1320), 90);
+  }
+
+  pauseToggle() {
+    this.init();
+    window.GhostHaptics.pulse("tap");
+    this._playTone(540, "sine", 0.06, 0.07, 2200, 760);
   }
 
   busted() {
